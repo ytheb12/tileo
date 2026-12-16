@@ -24,6 +24,7 @@ const STONE := Color("a9aeb8")
 const STONE_DARK := Color("7c8290")
 const ROOF_REDS := [Color("d9573f"), Color("c8463a"), Color("e0703f")]
 const ROOF_BLUES := [Color("4f7fc9"), Color("3f6bb0")]
+const WINDOW := Color("8a6a3a")   ## dim by day; the lamp material lights it at dusk
 
 static var _rng := RandomNumberGenerator.new()
 
@@ -56,6 +57,11 @@ static func build(t: Tile, hall_level: int, locked: bool, owned: bool, progress 
 		"market": _market(b)
 		"shrine": _shrine(b, t.biome == "hollow")
 		"dock": _dock(b)
+		"guild": _guild(b)
+		"lighthouse": _lighthouse(b)
+		"cathedral": _cathedral(b, t.biome == "hollow")
+		"mint": _mint(b)
+		"monument": _monument(b)
 	if building:
 		b.post = Transform3D(Basis.from_scale(Vector3.ONE * PROP_SCALE), Vector3.ZERO)
 		_scaffold(b, t.feature != "" and t.building == "")
@@ -308,6 +314,12 @@ static func _scaffold(b: LowPoly, at_mine: bool) -> void:
 	_rock(b, pile + Vector3(-0.02, 0, -0.12), 0.6)
 	_rock(b, pile + Vector3(0.05, 0, -0.1), 0.5)
 
+## A post with a lamp that lights up at dusk.
+static func _lantern(b: LowPoly, pos: Vector3) -> void:
+	_cyl(b, 0.007, 0.009, 0.16, pos, Color("4a3a30"), 4)
+	_box(b, Vector3(0.03, 0.035, 0.03), pos + Vector3(0, 0.155, 0), Color("c9a060"), 0.0, LowPoly.LAMP)
+	_cyl(b, 0.0, 0.025, 0.02, pos + Vector3(0, 0.19, 0), Color("4a3a30"), 4, PI / 4)
+
 # --- buildings ---------------------------------------------------------------
 
 static func _house(b: LowPoly, pos: Vector3, yaw: float, s: float, roof: Color) -> void:
@@ -318,6 +330,9 @@ static func _house(b: LowPoly, pos: Vector3, yaw: float, s: float, roof: Color) 
 	_roof(b, Vector3(w + 0.04 * s, 0.11 * s, d + 0.05 * s), pos + Vector3(0, h, 0), roof, yaw)
 	var door := Basis(Vector3.UP, yaw) * Vector3(0, 0, d / 2.0 + 0.002)
 	_box(b, Vector3(0.04 * s, 0.07 * s, 0.01), pos + door, WOOD, yaw)
+	for side in [-1.0, 1.0]:
+		var win := Basis(Vector3.UP, yaw) * Vector3(side * w * 0.3, h * 0.35, d / 2.0 + 0.003)
+		_box(b, Vector3(0.03 * s, 0.035 * s, 0.008), pos + win, WINDOW, yaw, LowPoly.LAMP)
 	var chim := Basis(Vector3.UP, yaw) * Vector3(w * 0.28, h + 0.03 * s, 0)
 	_box(b, Vector3(0.035 * s, 0.1 * s, 0.035 * s), pos + chim, STONE_DARK, yaw)
 
@@ -334,10 +349,13 @@ static func _town_hall(b: LowPoly, level: int) -> void:
 		_box(b, Vector3(0.02, 0.2, 0.285), top + Vector3(x, 0, 0), WOOD)
 	_roof(b, Vector3(0.44, 0.18, 0.34), top + Vector3(0, 0.2, 0), roof)
 	_box(b, Vector3(0.08, 0.12, 0.01), top + Vector3(0, 0, 0.142), WOOD)
+	for x in [-0.1, 0.1]:
+		_box(b, Vector3(0.05, 0.06, 0.01), top + Vector3(x, 0.08, 0.142), WINDOW, 0.0, LowPoly.LAMP)
 	# a tower that grows with each upgrade
 	var tower_h := 0.2 + 0.1 * level
 	var tp := top + Vector3(0.24, 0, -0.08)
 	_cyl(b, 0.08, 0.09, tower_h, tp, STONE, 6)
+	_box(b, Vector3(0.03, 0.05, 0.01), tp + Vector3(0, tower_h * 0.7, 0.088), WINDOW, 0.0, LowPoly.LAMP)
 	_cyl(b, 0.0, 0.12, 0.18, tp + Vector3(0, tower_h, 0), roof, 6)
 	_cyl(b, 0.005, 0.005, 0.12, tp + Vector3(0, tower_h + 0.16, 0), WOOD, 4)
 	_box(b, Vector3(0.08, 0.045, 0.006), tp + Vector3(0.04, tower_h + 0.22, 0), Color("ffd34d"))
@@ -363,8 +381,9 @@ static func _homes(b: LowPoly) -> void:
 	_house(b, Vector3(-0.14, TOP, 0.08), 0.3, 1.1, roof)
 	_house(b, Vector3(0.18, TOP, -0.1), -0.4, 0.95, ROOF_REDS[_rng.randi() % ROOF_REDS.size()])
 	_house(b, Vector3(0.05, TOP, -0.33), 0.1, 0.8, roof)
-	# path and fence
+	# path, a lantern and a fence
 	_box(b, Vector3(0.06, 0.006, 0.4), Vector3(0.02, TOP, 0.3), Color("d8c08a"), 0.2)
+	_lantern(b, Vector3(0.1, TOP, 0.3))
 	for i in 5:
 		_box(b, Vector3(0.015, 0.05, 0.015), Vector3(-0.42 + i * 0.07, TOP, 0.32), WOOD_LIGHT)
 	_box(b, Vector3(0.3, 0.012, 0.01), Vector3(-0.28, TOP + 0.035, 0.32), WOOD_LIGHT)
@@ -392,6 +411,7 @@ static func _workshop(b: LowPoly) -> void:
 	_roof(b, Vector3(0.4, 0.12, 0.3), p + Vector3(0, 0.17, 0), Color("5b6270"), 0.2)
 	var bas := Basis(Vector3.UP, 0.2)
 	_cyl(b, 0.035, 0.045, 0.32, p + bas * Vector3(0.12, 0, -0.08), STONE_DARK, 6)
+	_box(b, Vector3(0.06, 0.05, 0.01), p + bas * Vector3(0.11, 0.07, 0.132), WINDOW, 0.2, LowPoly.LAMP)
 	# gear on the front wall
 	var g := p + bas * Vector3(-0.05, 0.12, 0.14)
 	_cyl(b, 0.06, 0.06, 0.02, g, Color("e0a33a"), 8, 0.2, LowPoly.MAIN, Vector3(PI / 2, 0, 0))
@@ -425,6 +445,7 @@ static func _market(b: LowPoly) -> void:
 			_ball(b, 0.02, p + bas * Vector3(-0.06 + k * 0.06, 0.085, 0.0), [Color("ff7a4a"), Color("8fd14f"), Color("ffd84a")][k], Vector3.ONE, 5, 3)
 	_box(b, Vector3(0.06, 0.06, 0.06), Vector3(0.3, TOP, -0.1), WOOD_LIGHT, 0.3)
 	_cyl(b, 0.035, 0.03, 0.07, Vector3(-0.32, TOP, -0.15), WOOD, 6)
+	_lantern(b, Vector3(0.0, TOP, 0.32))
 
 static func _shrine(b: LowPoly, hollow: bool) -> void:
 	var stone := STONE if not hollow else Color("5b4a6e")
@@ -457,6 +478,91 @@ static func _dock(b: LowPoly) -> void:
 	sail.size = Vector3(0.16, 0.2, 0.006)
 	sail.left_to_right = 0.0
 	b.add(sail, _xf(boat + Vector3(0, 0.17, 0) + bas * Vector3(0, 0, -0.08), yaw + PI / 2), Color("fffaf0"), 0.02, LowPoly.MAIN, _rng)
+
+# --- buildings that need a bigger town hall -----------------------------------
+
+static func _guild(b: LowPoly) -> void:
+	var p := Vector3(-0.02, TOP, 0.02)
+	var yaw := 0.25
+	var bas := Basis(Vector3.UP, yaw)
+	_box(b, Vector3(0.44, 0.04, 0.32), p, STONE, yaw)
+	_box(b, Vector3(0.4, 0.2, 0.28), p + Vector3(0, 0.04, 0), Color("e9d3a8"), yaw)
+	for x in [-0.19, -0.06, 0.06, 0.19]:
+		_box(b, Vector3(0.025, 0.2, 0.29), p + Vector3(0, 0.04, 0) + bas * Vector3(x, 0, 0), WOOD, yaw)
+	_roof(b, Vector3(0.46, 0.16, 0.34), p + Vector3(0, 0.24, 0), Color("4f7fc9"), yaw)
+	for x in [-0.125, 0.0, 0.125]:
+		_box(b, Vector3(0.05, 0.06, 0.01), p + bas * Vector3(x, 0.12, 0.142), WINDOW, yaw, LowPoly.LAMP)
+	# guild banner on a pole, anvil out front
+	var pole := p + bas * Vector3(0.27, 0, 0.18)
+	_cyl(b, 0.008, 0.008, 0.36, pole, WOOD, 4)
+	_box(b, Vector3(0.006, 0.12, 0.08), pole + Vector3(0, 0.22, 0) + bas * Vector3(0, 0, 0.045), Color("e8574a"), yaw)
+	var anvil := p + bas * Vector3(-0.08, 0, 0.26)
+	_box(b, Vector3(0.05, 0.05, 0.04), anvil, STONE_DARK, yaw)
+	_box(b, Vector3(0.1, 0.025, 0.05), anvil + Vector3(0, 0.05, 0), Color("5b6270"), yaw)
+	_box(b, Vector3(0.07, 0.07, 0.07), p + bas * Vector3(0.12, 0, 0.27), WOOD_LIGHT, yaw + 0.4)
+
+static func _lighthouse(b: LowPoly) -> void:
+	# stands on a rocky islet in the middle of the pond
+	var p := Vector3(0, TOP - 0.05, 0)
+	_ball(b, 0.14, p, Color("9a9590"), Vector3(1.3, 0.6, 1.2), 6, 3)
+	var base := p + Vector3(0, 0.05, 0)
+	var h := 0.12
+	for i in 4:
+		var col := Color("f6ead2") if i % 2 == 0 else Color("d9573f")
+		_cyl(b, 0.065 - (i + 1) * 0.006, 0.065 - i * 0.006, h, base + Vector3(0, i * h, 0), col, 8)
+	var top := base + Vector3(0, 4 * h, 0)
+	_cyl(b, 0.05, 0.05, 0.015, top, STONE_DARK, 8)
+	_cyl(b, 0.035, 0.035, 0.06, top + Vector3(0, 0.015, 0), Color("fff1a8"), 8, 0.0, LowPoly.GLOW)
+	_cyl(b, 0.0, 0.055, 0.06, top + Vector3(0, 0.075, 0), Color("d9573f"), 8)
+
+static func _cathedral(b: LowPoly, hollow: bool) -> void:
+	var wall := Color("ece4d6") if not hollow else Color("8a76a3")
+	var roof := Color("5b6270") if not hollow else Color("2b2033")
+	var p := Vector3(0.0, TOP, 0.06)
+	_box(b, Vector3(0.24, 0.2, 0.48), p, wall)
+	_roof(b, Vector3(0.28, 0.16, 0.5), p + Vector3(0, 0.2, 0), roof, PI / 2)
+	# transept
+	_box(b, Vector3(0.44, 0.16, 0.16), p + Vector3(0, 0, -0.06), wall)
+	_roof(b, Vector3(0.48, 0.12, 0.2), p + Vector3(0, 0.16, -0.06), roof)
+	# tall spire at the front
+	var tower := p + Vector3(0, 0, 0.28)
+	_box(b, Vector3(0.14, 0.42, 0.14), tower, wall)
+	_cyl(b, 0.0, 0.11, 0.3, tower + Vector3(0, 0.42, 0), roof, 4, PI / 4)
+	_box(b, Vector3(0.008, 0.08, 0.008), tower + Vector3(0, 0.72, 0), Color("ffd34d"))
+	_box(b, Vector3(0.05, 0.008, 0.008), tower + Vector3(0, 0.77, 0), Color("ffd34d"))
+	for z in [-0.15, 0.0, 0.15]:
+		for x in [-0.122, 0.122]:
+			_box(b, Vector3(0.008, 0.08, 0.04), p + Vector3(x, 0.07, z), WINDOW, 0.0, LowPoly.LAMP)
+	# glowing rose window and door
+	_cyl(b, 0.035, 0.035, 0.01, tower + Vector3(0, 0.26, 0.071), Color("ffb84a") if not hollow else Color("d36bff"), 8, 0.0, LowPoly.GLOW, Vector3(PI / 2, 0, 0))
+	_box(b, Vector3(0.06, 0.1, 0.01), tower + Vector3(0, 0, 0.071), WOOD)
+
+static func _mint(b: LowPoly) -> void:
+	var p := Vector3(0, TOP, -0.04)
+	_box(b, Vector3(0.46, 0.05, 0.34), p, STONE)
+	_box(b, Vector3(0.42, 0.03, 0.3), p + Vector3(0, 0.05, 0), STONE.lightened(0.1))
+	_box(b, Vector3(0.36, 0.18, 0.2), p + Vector3(0, 0.08, -0.04), Color("efe6d4"))
+	for x in [-0.15, -0.05, 0.05, 0.15]:
+		_cyl(b, 0.02, 0.022, 0.18, p + Vector3(x, 0.08, 0.1), Color("f6f0e2"), 6)
+	_box(b, Vector3(0.42, 0.04, 0.3), p + Vector3(0, 0.26, 0), STONE)
+	_roof(b, Vector3(0.42, 0.1, 0.3), p + Vector3(0, 0.3, 0), STONE.lightened(0.05))
+	# stacks of coins out front
+	for i in 3:
+		var stack := Vector3(-0.12 + i * 0.12, TOP, 0.3)
+		for k in 2 + i:
+			_cyl(b, 0.03, 0.03, 0.012, stack + Vector3(0, k * 0.013, 0), Color("ffcf4a"), 8, 0.0, LowPoly.GLOW)
+
+static func _monument(b: LowPoly) -> void:
+	var p := Vector3(0, TOP, 0)
+	_cyl(b, 0.36, 0.4, 0.05, p, STONE, 6, PI / 6)
+	_cyl(b, 0.26, 0.3, 0.05, p + Vector3(0, 0.05, 0), STONE.lightened(0.08), 6, PI / 6)
+	_box(b, Vector3(0.14, 0.12, 0.14), p + Vector3(0, 0.1, 0), STONE_DARK)
+	_cyl(b, 0.03, 0.07, 0.62, p + Vector3(0, 0.22, 0), Color("f3ecdc"), 4, PI / 4)
+	_cyl(b, 0.0, 0.05, 0.1, p + Vector3(0, 0.84, 0), Color("ffd34d"), 4, PI / 4, LowPoly.GLOW)
+	for i in 6:
+		var a := TAU * i / 6.0
+		_cyl(b, 0.012, 0.012, 0.05, p + Vector3(cos(a) * 0.32, 0.05, sin(a) * 0.32), WOOD, 4)
+		_ball(b, 0.018, p + Vector3(cos(a) * 0.32, 0.11, sin(a) * 0.32), Color("ffb347"), Vector3.ONE, 5, 3, LowPoly.GLOW)
 
 static func _mine(b: LowPoly, active: bool, biome: String) -> void:
 	var rock := Color("8f8a86") if biome != "snow" else Color("a7b2c4")

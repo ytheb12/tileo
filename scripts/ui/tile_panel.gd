@@ -61,14 +61,23 @@ func select(c: Vector2i) -> void:
 	coord = c
 	_rebuild()
 
-## A button whose text names the action, with its cost as icons on the right.
-func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable) -> void:
+## A button whose text names the action, with its cost as icons on the right
+## (or, when `note` is set, that note instead, e.g. "Needs Keep").
+func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable, note := "") -> void:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 38)
 	var row := UiKit.cost_row(cost)
+	if note != "":
+		row = HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := Label.new()
+		l.text = note
+		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_color_override("font_color", UiKit.WOOD_DARK)
+		row.add_child(l)
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	row.offset_left = -150
 	row.offset_right = -10
@@ -107,7 +116,10 @@ func _rebuild() -> void:
 	elif t.owned and t.building == "":
 		for id in b.biomes[t.biome].allowed:
 			var bd: Dictionary = b.buildings[id]
-			_add("Build %s" % bd.name, bd.cost, func(): return state.can_build(c, id), func(): return state.build(c, id))
+			var note := ""
+			if not state.hall_allows(id):
+				note = "Needs %s" % b.hall_levels[int(bd.requires_hall) - 1].name
+			_add("Build %s" % bd.name, bd.cost, func(): return state.can_build(c, id), func(): return state.build(c, id), note)
 
 func _rates_text(produces: Dictionary, upkeep: Dictionary) -> String:
 	var parts: Array[String] = []

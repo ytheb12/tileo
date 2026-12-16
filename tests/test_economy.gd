@@ -84,3 +84,15 @@ func test_clamp_zero() -> void:
 	s.advance(600.0)
 	assert_eq(s.resources.corn, 0.0)
 	assert_true(s.alive)
+
+func test_tile_output_matches_rates() -> void:
+	_place(A, "farm")
+	_place(B, "home")
+	var total := {}
+	for c in s.tiles:
+		var o := Economy.tile_output(s, c)
+		for r in o:
+			total[r] = total.get(r, 0.0) + o[r]
+	assert_eq(Economy.tile_output(s, A).get("corn", 0.0), 4.0)
+	assert_eq(total.get("people", 0.0), 2.0, "home makes 2 settlers")
+	assert_eq(Economy.tile_output(s, Vector2i.ZERO).get("gold", 0.0), float(b.hall_levels[0].rates.gold))

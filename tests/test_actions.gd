@@ -98,3 +98,21 @@ func test_hall_upgrade() -> void:
 	assert_eq(s.hall_level, 4)
 	assert_false(s.upgrade_hall(), "max level")
 	assert_eq(s.hall_level, 4)
+
+func test_hall_level_gates_buildings() -> void:
+	s.resources.gold = 1000.0
+	s.resources.gears = 1000.0
+	s.resources.wishes = 1000.0
+	s.buy(R1)
+	assert_false(s.can_build(R1, "guild"), "guild needs a Hall")
+	s.hall_level = 2
+	assert_true(s.can_build(R1, "guild"))
+	assert_false(s.can_build(R1, "cathedral"), "cathedral needs a Keep")
+	s.hall_level = 3
+	assert_true(s.build(R1, "cathedral"))
+
+func test_each_hall_level_pays_more_gold() -> void:
+	var last := -1.0
+	for lvl in b.hall_levels:
+		assert_true(float(lvl.rates.gold) > last, "%s" % lvl.name)
+		last = float(lvl.rates.gold)

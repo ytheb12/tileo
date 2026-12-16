@@ -6,6 +6,7 @@ var state: GameState
 var amounts := {}   ## resource -> Label
 var rate_labels := {}
 var day_label: Label
+var dial: DayDial
 var tribute_label: Label
 var tribute_chip: PanelContainer
 var curse_label: Label
@@ -47,6 +48,16 @@ func _ready() -> void:
 	row2.add_theme_constant_override("separation", 8)
 	add_child(row2)
 	day_label = _chip(row2)
+	# a sun dial in front of the day count
+	var day_box := HBoxContainer.new()
+	day_box.add_theme_constant_override("separation", 6)
+	var chip: PanelContainer = day_label.get_parent()
+	chip.remove_child(day_label)
+	chip.add_child(day_box)
+	dial = DayDial.new()
+	dial.custom_minimum_size = Vector2(20, 20)
+	day_box.add_child(dial)
+	day_box.add_child(day_label)
 	_tribute_style = UiKit.panel_style(UiKit.PAPER, UiKit.WOOD, 12, 6)
 	_tribute_soon_style = UiKit.panel_style(Color("ffe1d6"), UiKit.BAD, 12, 6)
 	tribute_label = _chip(row2)
@@ -84,6 +95,7 @@ func refresh(paused: bool, fast: bool) -> void:
 		curse_names.append(n)
 	var curse_text := ", ".join(curse_names) if not curse_names.is_empty() else "none"
 	day_label.text = "Days survived %d" % int(floor(state.day))
+	dial.fraction = state.day - floorf(state.day)
 	var left := state.days_until_tribute()
 	tribute_label.text = "Tribute in %d day%s" % [left, "" if left == 1 else "s"]
 	tribute_chip.add_theme_stylebox_override("panel", _tribute_soon_style if left <= 2 else _tribute_style)

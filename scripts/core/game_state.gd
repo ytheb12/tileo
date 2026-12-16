@@ -75,7 +75,13 @@ func can_build(c: Vector2i, id: String) -> bool:
 		return false
 	if not id in balance.biomes[t.biome].allowed:
 		return false
+	if not hall_allows(id):
+		return false
 	return can_afford(balance.buildings[id].cost)
+
+## Some buildings need the town hall at a certain level.
+func hall_allows(id: String) -> bool:
+	return hall_level >= int(balance.buildings[id].get("requires_hall", 1))
 
 func build(c: Vector2i, id: String) -> bool:
 	if not can_build(c, id):

@@ -12,24 +12,47 @@ static func rates(state: GameState) -> Dictionary:
 		var t: Tile = state.tiles[c]
 		if not t.owned or t.under_construction():
 			continue  # nothing is made or eaten until construction is done
-		var barren := _is_barren(state, t.biome)
-		if t.feature != "" and t.feature_active:
-			var f: Dictionary = b.features[t.feature]
-			if not barren:
-				_add(out, f.produces, 1.0, _production_multipliers(state, t.feature))
-			_add(out, f.upkeep, -1.0, {})
-		if t.building == "" or t.building == "town_hall":
-			continue
-		var bd: Dictionary = b.buildings[t.building]
-		var produces: Dictionary = bd.produces.duplicate()
-		var upkeep: Dictionary = bd.upkeep.duplicate()
-		_neighbour_effects(state, c, t, produces, upkeep, out)
-		if t.building == "home" and _has_curse(state, "famine"):
-			upkeep.corn = float(upkeep.get("corn", 0)) * float(b.curses.famine.factor)
-		if not barren:
-			_add(out, produces, 1.0, _production_multipliers(state, t.building))
-		_add(out, upkeep, -1.0, {})
+		var a := _tile_amounts(state, c)
+		_add(out, a.produces, 1.0, {})
+		_add(out, a.upkeep, -1.0, {})
 	return out
+
+## What one tile makes in a day (curses and neighbours included), without
+## its upkeep. The town hall tile reports the hall's own rates.
+static func tile_output(state: GameState, c: Vector2i) -> Dictionary:
+	var t: Tile = state.tiles[c]
+	var out := {}
+	if not t.owned or t.under_construction():
+		return out
+	if t.building == "town_hall":
+		_add(out, state.balance.hall_levels[state.hall_level - 1].rates, 1.0, _production_multipliers(state, "town_hall"))
+		return out
+	_add(out, _tile_amounts(state, c).produces, 1.0, {})
+	return out
+
+## {produces, upkeep} for one owned, finished tile, with every effect applied.
+static func _tile_amounts(state: GameState, c: Vector2i) -> Dictionary:
+	var b: Dictionary = state.balance
+	var t: Tile = state.tiles[c]
+	var produces := {}
+	var upkeep := {}
+	var barren := _is_barren(state, t.biome)
+	if t.feature != "" and t.feature_active:
+		var f: Dictionary = b.features[t.feature]
+		if not barren:
+			_add(produces, f.produces, 1.0, _production_multipliers(state, t.feature))
+		_add(upkeep, f.upkeep, 1.0, {})
+	if t.building != "" and t.building != "town_hall":
+		var bd: Dictionary = b.buildings[t.building]
+		var p: Dictionary = bd.produces.duplicate()
+		var u: Dictionary = bd.upkeep.duplicate()
+		_neighbour_effects(state, c, t, p, u, {})
+		if t.building == "home" and _has_curse(state, "famine"):
+			u.corn = float(u.get("corn", 0)) * float(b.curses.famine.factor)
+		if not barren:
+			_add(produces, p, 1.0, _production_multipliers(state, t.building))
+		_add(upkeep, u, 1.0, {})
+	return {"produces": produces, "upkeep": upkeep}
 
 static func _neighbour_effects(state: GameState, c: Vector2i, t: Tile, produces: Dictionary, upkeep: Dictionary, out: Dictionary) -> void:
 	var b: Dictionary = state.balance
