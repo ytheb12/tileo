@@ -30,6 +30,12 @@ static func tile_output(state: GameState, c: Vector2i) -> Dictionary:
 	_add(out, _tile_amounts(state, c).produces, 1.0, {})
 	return out
 
+## {produces, upkeep} per day for one tile as it stands, every effect applied.
+static func tile_amounts(state: GameState, c: Vector2i) -> Dictionary:
+	if state.tiles[c].building == "town_hall":
+		return {"produces": tile_output(state, c), "upkeep": {}}
+	return _tile_amounts(state, c)
+
 ## {produces, upkeep} for one owned, finished tile, with every effect applied.
 static func _tile_amounts(state: GameState, c: Vector2i) -> Dictionary:
 	var b: Dictionary = state.balance

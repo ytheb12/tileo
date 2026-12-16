@@ -5,8 +5,8 @@
 	"start_resources": {"gold": 100, "corn": 40, "people": 10, "gears": 15, "wishes": 0},
 	"tile_price": {"base": 10, "growth": 1.15},
 	"hall_levels": [
-		{"name": "Hut", "cost": {}, "rates": {"gold": 4, "corn": 1, "people": 1}},
-		{"name": "Hall", "cost": {"gold": 40, "gears": 20}, "rates": {"gold": 5, "corn": 2, "people": 1}},
+		{"name": "Manor", "cost": {}, "rates": {"gold": 4, "corn": 1, "people": 1}},
+		{"name": "Town hall", "cost": {"gold": 40, "gears": 20}, "rates": {"gold": 5, "corn": 2, "people": 1}},
 		{"name": "Keep", "cost": {"gold": 120, "gears": 60, "wishes": 20, "corn": 40, "people": 10}, "rates": {"gold": 7, "corn": 3, "people": 1, "gears": 1}},
 		{"name": "Citadel", "cost": {"gold": 300, "gears": 150, "wishes": 60, "corn": 100, "people": 25}, "rates": {"gold": 10, "corn": 4, "people": 2, "gears": 2}}
 	],

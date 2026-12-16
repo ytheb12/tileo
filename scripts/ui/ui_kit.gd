@@ -17,6 +17,10 @@ const GOOD := Color("3f8f3a")
 const BAD := Color("c8463a")
 const ACCENT := Color("e9a93a")
 
+## How a town hall level is named where something needs it, e.g. "Town hall lv 3".
+static func hall_need(level: int) -> String:
+	return "town hall level %d" % level
+
 static func name_of(r: String) -> String:
 	return NAMES.get(r, r.capitalize())
 
@@ -63,7 +67,7 @@ static func make_theme() -> Theme:
 	return t
 
 ## A small row of [icon amount] pairs for a cost.
-static func cost_row(cost: Dictionary, size := 18, font := 15) -> HBoxContainer:
+static func cost_row(cost: Dictionary, size := 18, font := 15, prefix := "", colour := INK) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,8 +85,10 @@ static func cost_row(cost: Dictionary, size := 18, font := 15) -> HBoxContainer:
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
 		var l := Label.new()
-		l.text = str(int(cost[r]))
+		var v: float = cost[r]
+		l.text = prefix + (str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v)
 		l.add_theme_font_size_override("font_size", font)
+		l.add_theme_color_override("font_color", colour)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(l)
 		var gap := Control.new()
