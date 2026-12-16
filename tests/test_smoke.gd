@@ -72,7 +72,35 @@ func test_click_selects_tile() -> void:
 	ev.pressed = true
 	ev.position = m.map_view.screen_point(c)
 	m.get_viewport().push_input(ev)
+	var up := ev.duplicate()
+	up.pressed = false
+	m.get_viewport().push_input(up)
 	assert_eq(m.selected, c)
+	m.free()
+
+func test_left_drag_pans_without_selecting() -> void:
+	var m = _spawn()
+	if not m.map_view is HexMap3D:
+		m.free()
+		return
+	var start: Vector2 = m.map_view.screen_point(Vector2i(1, 0))
+	var target_before: Vector3 = m.map_view._target_t
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = start
+	m.get_viewport().push_input(down)
+	var move := InputEventMouseMotion.new()
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	move.position = start + Vector2(80, 0)
+	move.relative = Vector2(80, 0)
+	m.get_viewport().push_input(move)
+	var up := down.duplicate()
+	up.pressed = false
+	up.position = move.position
+	m.get_viewport().push_input(up)
+	assert_eq(m.selected, Vector2i.ZERO, "a drag must not select")
+	assert_true(m.map_view._target_t.distance_to(target_before) > 0.1, "view moved")
 	m.free()
 
 func test_buy_button_then_build_buttons() -> void:
@@ -109,5 +137,5 @@ func test_top_bar_matches_game_over_days() -> void:
 	var m = _spawn()
 	m.state.day = 10.0
 	m._refresh()
-	assert_true(m.top_bar.status.text.begins_with("Days survived 10 "), m.top_bar.status.text)
+	assert_eq(m.top_bar.day_label.text, "Days survived 10")
 	m.free()

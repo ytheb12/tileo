@@ -26,18 +26,12 @@ var _game_over_shown := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE  # let clicks reach the map
+	theme = UiKit.make_theme()
 	balance = Balance.load_default()
 	if USE_3D:
 		map_view = HexMap3D.new()
 		map_view.view_offset = Vector3(1.6, 0, 0)  # keep the map clear of the side panel
-		# a soft strip behind the top bar so it reads over the sky
-		var strip := ColorRect.new()
-		strip.color = Color(0.08, 0.1, 0.14, 0.55)
-		strip.position = Vector2.ZERO
-		strip.size = Vector2(1280, 62)
-		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(map_view)
-		add_child(strip)
 	else:
 		var bg := ColorRect.new()
 		bg.color = Color("1d2026")

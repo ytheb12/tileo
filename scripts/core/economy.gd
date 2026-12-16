@@ -10,8 +10,8 @@ static func rates(state: GameState) -> Dictionary:
 	_add(out, b.hall_levels[state.hall_level - 1].rates, 1.0, _production_multipliers(state, "town_hall"))
 	for c in state.tiles:
 		var t: Tile = state.tiles[c]
-		if not t.owned:
-			continue
+		if not t.owned or t.under_construction():
+			continue  # nothing is made or eaten until construction is done
 		var barren := _is_barren(state, t.biome)
 		if t.feature != "" and t.feature_active:
 			var f: Dictionary = b.features[t.feature]

@@ -23,7 +23,7 @@ func _rate(r: String) -> float:
 	return s.rates().get(r, 0.0)
 
 func test_base_rates() -> void:
-	assert_eq(_rate("gold"), 1)
+	assert_eq(_rate("gold"), 3)
 	assert_eq(_rate("corn"), 1)
 	for r in ["people", "gears", "wishes"]:
 		assert_eq(_rate(r), 0, r)
@@ -58,8 +58,8 @@ func test_market_homes() -> void:
 	_place(A, "market")
 	_place(B, "home")
 	_place(C, "home")
-	# hall 1 + market 3 + bonus 1
-	assert_eq(_rate("gold"), 1 + 3 + 1)
+	# hall 3 + market 3 + bonus 1
+	assert_eq(_rate("gold"), 3 + 3 + 1)
 
 func test_hollow_drain() -> void:
 	_place(A, "shrine", "hollow")

@@ -15,11 +15,23 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 - Every few days the kingdom demands tribute. You won't know what it wants until it lands. Pay in full, or take a curse. Miss a tribute while holding two curses and the run is over.
 - **Space** pauses, **F** toggles fast-forward (x4).
 - Every number in the game lives in `data/balance.json`. Edit it and press F5 again to try new balance.
-- Camera: **right-drag** (or middle-drag) to orbit, **wheel** to zoom, **WASD** / arrows to pan, **Q / E** to turn. **G** turns shadows, ambient occlusion and glow off and on, to compare speed on a weaker laptop.
+- Buildings take a few seconds to build (scaffolding goes up and the building rises). They make and use nothing until they're finished.
+- Camera: **left-drag** to move around the map (a click without dragging selects a tile), **right-drag** (or middle-drag) to orbit, **wheel** to zoom, **WASD** / arrows to pan, **Q / E** to turn. **G** turns shadows, ambient occlusion and glow off and on, to compare speed on a weaker laptop.
 
 ## 3D look
 
 The map is drawn in low-poly 3D (`scripts/view3d/`). Every tile, prop and building is built from simple shapes in code (`tile_art.gd`), so there are no art files to manage. To see a grown town with every biome and building, open `scenes/showcase_3d.tscn` and press **F6**. To go back to the flat 2D map, set `USE_3D := false` in `scripts/ui/main.gd`.
+
+## Balance simulator
+
+`tools/sim_run.gd` plays whole runs with a simple bot and reports how long it survived and how many tributes it paid. Use it to check a balance change before playing:
+
+```
+godot --headless --path . -s res://tools/sim_run.gd -- runs=60
+godot --headless --path . -s res://tools/sim_run.gd -- runs=60 gold=60 b.tile_price.growth=1.2
+```
+
+The bot is greedy, not clever, so a careful player should beat its numbers.
 
 ## Tests
 

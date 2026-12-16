@@ -35,7 +35,7 @@ func _ready() -> void:
 		elif a.begins_with("shot="):
 			_shoot(a.substr(5))
 	var hint := Label.new()
-	hint.text = "Right-drag: orbit   Wheel: zoom   WASD: pan   Q/E: turn   G: effects on/off"
+	hint.text = "Left-drag: pan   Right-drag: orbit   Wheel: zoom   WASD: pan   Q/E: turn   G: effects on/off"
 	hint.position = Vector2(12, 8)
 	hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	add_child(hint)

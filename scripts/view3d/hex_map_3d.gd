@@ -4,7 +4,8 @@ extends Node3D
 ## light and sky. Same interface as the 2D HexMapView (setup, selected,
 ## queue_redraw, tile_clicked), so main.gd can use either.
 ##
-## Camera: right- or middle-drag to orbit, wheel to zoom, WASD / arrows to pan,
+## Camera: left-drag to pan (a click without dragging selects a tile), right- or
+## middle-drag to orbit, wheel to zoom, WASD / arrows to pan,
 ## Q / E to turn. G toggles the expensive effects (shadows, ambient occlusion)
 ## to compare speed on a weaker laptop.
 
@@ -45,7 +46,11 @@ var _target := Vector3.ZERO
 var _yaw_t := _yaw
 var _dist_t := 14.0
 var _target_t := Vector3.ZERO
-var _dragging := false
+var _dragging := false     ## orbiting with right / middle button
+var _left_down := false
+var _panning := false      ## left button moved far enough to count as a drag
+var _press_pos := Vector2.ZERO
+const DRAG_THRESHOLD := 6.0
 var _t := 0.0
 
 func _ready() -> void:
@@ -76,8 +81,9 @@ func queue_redraw() -> void:
 	for c in state.tiles:
 		var t: Tile = state.tiles[c]
 		var locked := Hex.ring_of(c) > state.hall_level
-		var sig := "%s|%s|%s|%s|%s|%s|%d" % [t.biome, t.building, t.feature, t.feature_active, t.owned, locked,
-				state.hall_level if t.building == "town_hall" else 0]
+		var step := int(t.build_progress() * 10.0)  # rebuild the mesh in 10 steps as it rises
+		var sig := "%s|%s|%s|%s|%s|%s|%d|%d" % [t.biome, t.building, t.feature, t.feature_active, t.owned, locked,
+				state.hall_level if t.building == "town_hall" else 0, step]
 		var entry: Dictionary = _tiles.get(c, {})
 		if entry.is_empty():
 			entry = _new_tile(c)
@@ -85,8 +91,9 @@ func queue_redraw() -> void:
 		if entry.sig != sig:
 			entry.sig = sig
 			entry.locked = locked
-			var art := TileArt.build(t, state.hall_level, locked, t.owned)
+			var art := TileArt.build(t, state.hall_level, locked, t.owned, step / 10.0 if t.under_construction() else 1.0)
 			entry.mesh.mesh = art.commit([_mat_main, _mat_glow, _mat_water])
+		_update_build_label(entry, t)
 		var can_buy := state.can_buy(c)
 		if can_buy and not _buy_rings.has(c):
 			var ring := MeshInstance3D.new()
@@ -107,7 +114,29 @@ func _new_tile(c: Vector2i) -> Dictionary:
 	add_child(node)
 	var mi := MeshInstance3D.new()
 	node.add_child(mi)
-	return {"node": node, "mesh": mi, "sig": "", "lift": 0.0, "locked": false}
+	return {"node": node, "mesh": mi, "sig": "", "lift": 0.0, "locked": false, "label": null}
+
+## A small floating "40%" tag over tiles under construction.
+func _update_build_label(entry: Dictionary, t: Tile) -> void:
+	if not t.under_construction():
+		if entry.label != null:
+			entry.label.queue_free()
+			entry.label = null
+		return
+	if entry.label == null:
+		var l := Label3D.new()
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.fixed_size = true
+		l.pixel_size = 0.0007
+		l.font_size = 30
+		l.outline_size = 12
+		l.modulate = Color("fff4dc")
+		l.outline_modulate = Color("5a3a1e")
+		l.position = Vector3(0, 0.8, 0)
+		entry.node.add_child(l)
+		entry.label = l
+	entry.label.text = "%d%%" % int(t.build_progress() * 100.0)
 
 # --- per frame -----------------------------------------------------------------
 
@@ -168,21 +197,45 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dist_t = clampf(_dist_t * 0.9, 4.0, 22.0)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_dist_t = clampf(_dist_t * 1.1, 4.0, 22.0)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and state != null:
-			var c := _pick(mb.position)
-			if state.tiles.has(c):
-				tile_clicked.emit(c)
-				get_viewport().set_input_as_handled()
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			# left: drag to pan, or a click (press and release in place) to select
+			if mb.pressed:
+				_left_down = true
+				_panning = false
+				_press_pos = mb.position
+			elif _left_down:
+				_left_down = false
+				if not _panning and state != null:
+					var c := _pick(mb.position)
+					if state.tiles.has(c):
+						tile_clicked.emit(c)
+						get_viewport().set_input_as_handled()
+				_panning = false
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		if _dragging:
 			_yaw_t -= mm.relative.x * 0.008
 			_pitch = clampf(_pitch + mm.relative.y * 0.006, deg_to_rad(25), deg_to_rad(80))
+		elif _left_down:
+			if not _panning and mm.position.distance_to(_press_pos) > DRAG_THRESHOLD:
+				_panning = true
+			if _panning:
+				_pan_by(mm.relative)
 		else:
 			var c := _pick(mm.position)
 			_hover = c if state != null and state.tiles.has(c) else Vector2i(9999, 9999)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
 		set_high_quality(not _high_quality)
+
+## Moves the view so the ground under the mouse follows it.
+func _pan_by(screen_delta: Vector2) -> void:
+	var h := float(get_viewport().get_visible_rect().size.y)
+	var per_px := 2.0 * _dist * tan(deg_to_rad(_cam.fov) * 0.5) / maxf(h, 1.0)
+	var right := Vector3(cos(_yaw), 0, -sin(_yaw))
+	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	var move := -right * screen_delta.x * per_px + fwd * screen_delta.y * per_px / maxf(sin(_pitch), 0.3)
+	_target_t = (_target_t + move).limit_length(7.0)
+	_target = _target_t
 
 ## Where tile `c`'s centre is on screen (used by tests to click it).
 func screen_point(c: Vector2i) -> Vector2:
