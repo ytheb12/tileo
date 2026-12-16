@@ -21,6 +21,20 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 - Buildings take a few seconds to build (scaffolding goes up and the building rises). They make and use nothing until they're finished.
 - Camera: **left-drag** to move around the map (a click without dragging selects a tile), **right-drag** (or middle-drag) to orbit, **wheel** to zoom, **WASD** / arrows to pan, **Q / E** to turn. **G** turns shadows, ambient occlusion and glow off and on, to compare speed on a weaker laptop.
 
+## Web build (play in a browser)
+
+`export_presets.cfg` has a **Web** preset, so a browser build is a few clicks:
+
+1. In Godot, open **Editor > Manage Export Templates** and press **Download and Install** (once per Godot version).
+2. **Project > Export**, pick **Web**, press **Export Project** and save as `build/web/index.html` (`build/` is ignored by git).
+3. Zip the *contents* of `build/web/` (so `index.html` sits at the top of the zip) and upload it to itch.io as an HTML game.
+
+From the command line: `godot --headless --path . --export-release "Web" build/web/index.html`.
+
+To try it locally, serve the folder (opening `index.html` straight from disk won't work): `cd build/web && python3 -m http.server 8000`, then open http://localhost:8000.
+
+The web build uses Godot's Compatibility renderer (WebGL 2), which lights scenes brighter than the desktop one, so the map turns down its ambient light there (`_web_compat()` in `scripts/view3d/hex_map_3d.gd`). Shadows still work; ambient occlusion is desktop only. The preset also packs `data/balance.json`, which Godot would otherwise leave out.
+
 ## 3D look
 
 The map is drawn in low-poly 3D (`scripts/view3d/`). Every tile, prop and building is built from simple shapes in code (`tile_art.gd`), so there are no art files to manage. To see a grown town with every biome and building, open `scenes/showcase_3d.tscn` and press **F6**. To go back to the flat 2D map, set `USE_3D := false` in `scripts/ui/main.gd`.
