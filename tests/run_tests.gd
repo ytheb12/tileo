@@ -10,7 +10,16 @@ class ErrorCounter extends Logger:
 	func _log_message(message: String, error: bool) -> void:
 		pass
 
-func _init() -> void:
+var _ran := false
+
+## Tests run on the first frame, once the root node is inside the tree.
+func _process(_delta: float) -> bool:
+	if not _ran:
+		_ran = true
+		_run()
+	return false
+
+func _run() -> void:
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
 	var passed := 0
