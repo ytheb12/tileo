@@ -82,7 +82,12 @@ func build(c: Vector2i, id: String) -> bool:
 		return false
 	_pay(balance.buildings[id].cost)
 	tiles[c].building = id
+	_start_construction(tiles[c], float(balance.buildings[id].get("build_days", 0)))
 	return true
+
+func _start_construction(t: Tile, days: float) -> void:
+	t.build_total = days
+	t.build_left = days
 
 func activate_feature(c: Vector2i) -> bool:
 	if not alive or not tiles.has(c):
@@ -95,6 +100,7 @@ func activate_feature(c: Vector2i) -> bool:
 		return false
 	_pay(cost)
 	t.feature_active = true
+	_start_construction(t, float(balance.features[t.feature].get("open_days", 0)))
 	return true
 
 func demolish_feature(c: Vector2i) -> bool:
@@ -109,6 +115,8 @@ func demolish_feature(c: Vector2i) -> bool:
 	_pay(cost)
 	t.feature = ""
 	t.feature_active = false
+	t.build_left = 0.0
+	t.build_total = 0.0
 	return true
 
 # --- town hall ---------------------------------------------------------------
@@ -143,12 +151,28 @@ func advance(seconds: float) -> void:
 	day = next_tribute_day
 	_resolve_tribute()
 
+## Runs the economy for `seconds`, in pieces that end when a construction
+## finishes, so a new building produces from the moment it is done.
 func _apply(seconds: float) -> void:
 	var day_seconds := float(balance.day_seconds)
-	var r := rates()
-	for k in r:
-		resources[k] = maxf(0.0, resources.get(k, 0.0) + r[k] * seconds / day_seconds)
-	day += seconds / day_seconds
+	var days_left := seconds / day_seconds
+	while days_left > 0.0:
+		var step := days_left
+		for c in tiles:
+			var t: Tile = tiles[c]
+			if t.build_left > 0.0:
+				step = minf(step, t.build_left)
+		var r := rates()
+		for k in r:
+			resources[k] = maxf(0.0, resources.get(k, 0.0) + r[k] * step)
+		for c in tiles:
+			var t: Tile = tiles[c]
+			if t.build_left > 0.0:
+				t.build_left = maxf(0.0, t.build_left - step)
+				if t.build_left < 0.000001:
+					t.build_left = 0.0
+		day += step
+		days_left -= step
 
 # --- tribute and curses --------------------------------------------------------
 

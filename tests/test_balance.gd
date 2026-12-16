@@ -9,7 +9,8 @@ func test_loads() -> void:
 	assert_false(b.is_empty())
 
 func test_spec_values() -> void:
-	assert_eq(b.start_resources.gold, 30)
+	assert_eq(b.start_resources.gold, 100)
+	assert_eq(b.hall_levels[0].rates.gold, 3)
 	assert_eq(b.tile_price.growth, 1.25)
 	assert_eq(b.hall_levels.size(), 4)
 	assert_eq(b.hall_levels[3].cost.people, 25)

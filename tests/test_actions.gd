@@ -27,7 +27,7 @@ func test_buy_rules() -> void:
 	assert_true(s.can_buy(R1))
 	assert_false(s.can_buy(R2_TOUCH), "ring 2 locked at hall 1")
 	assert_true(s.buy(R1))
-	assert_eq(s.resources.gold, 20)
+	assert_eq(s.resources.gold, float(b.start_resources.gold) - 10)
 	assert_eq(s.tile_price(), 13)
 	assert_false(s.buy(R1), "already owned")
 

@@ -9,12 +9,7 @@ var button: Button
 func _ready() -> void:
 	visible = false
 	position = Vector2(390, 150)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("2b2f38")
-	style.border_color = Color("ffd34d")
-	style.set_border_width_all(2)
-	style.set_content_margin_all(16)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PAPER, UiKit.ACCENT, 16, 20))
 	custom_minimum_size = Vector2(500, 0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -32,7 +27,7 @@ func _ready() -> void:
 func show_result(result: Dictionary, balance: Dictionary) -> void:
 	var parts: Array[String] = []
 	for r in result.demand:
-		parts.append("%d %s" % [int(result.demand[r]), r])
+		parts.append("%d %s" % [int(result.demand[r]), UiKit.name_of(r)])
 	var text := "The kingdom demands tribute:\n%s\n\n" % ", ".join(parts)
 	match result.outcome:
 		"paid":

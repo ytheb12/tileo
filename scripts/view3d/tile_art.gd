@@ -28,7 +28,8 @@ const ROOF_BLUES := [Color("4f7fc9"), Color("3f6bb0")]
 static var _rng := RandomNumberGenerator.new()
 
 ## Returns the model for `t`. `hall_level` picks the town hall's look.
-static func build(t: Tile, hall_level: int, locked: bool, owned: bool) -> LowPoly:
+## While a building goes up it rises out of the ground inside scaffolding.
+static func build(t: Tile, hall_level: int, locked: bool, owned: bool, progress := 1.0) -> LowPoly:
 	var b := LowPoly.new()
 	_rng.seed = hash(t.coord) + 7
 	var pal: Dictionary = P.get(t.biome, P.grass)
@@ -41,8 +42,12 @@ static func build(t: Tile, hall_level: int, locked: bool, owned: bool) -> LowPol
 		"snow": _snow_props(b, busy)
 		"river": _river_props(b, busy)
 		"hollow": _hollow_props(b, busy)
+	var building := progress < 1.0
 	if t.feature == "mine":
 		_mine(b, t.feature_active, t.biome)
+	if building and t.building != "":
+		var rise := 0.15 + 0.85 * progress
+		b.post = Transform3D(Basis.from_scale(Vector3(PROP_SCALE, PROP_SCALE * rise, PROP_SCALE)), Vector3.ZERO)
 	match t.building:
 		"town_hall": _town_hall(b, hall_level)
 		"home": _homes(b)
@@ -51,6 +56,9 @@ static func build(t: Tile, hall_level: int, locked: bool, owned: bool) -> LowPol
 		"market": _market(b)
 		"shrine": _shrine(b, t.biome == "hollow")
 		"dock": _dock(b)
+	if building:
+		b.post = Transform3D(Basis.from_scale(Vector3.ONE * PROP_SCALE), Vector3.ZERO)
+		_scaffold(b, t.feature != "" and t.building == "")
 	if locked:
 		b.grade(0.35, 0.62, Color(0.5, 0.56, 0.7, 0.25))
 	elif not owned:
@@ -271,6 +279,34 @@ static func _hollow_props(b: LowPoly, busy: bool) -> void:
 		_cyl(b, 0.006, 0.015, 0.12, p + Vector3(0, 0.14, 0), dark, 4, _rng.randf() * TAU, LowPoly.MAIN, Vector3(-0.6, 0, -0.5))
 	for i in 2:
 		_rock(b, _spot(busy), 1.2, Color("3a2d47"))
+
+# --- construction ------------------------------------------------------------
+
+## Wooden scaffolding, a stack of planks and a few stones. For a mine being
+## opened it stands in front of the entrance instead of around the middle.
+static func _scaffold(b: LowPoly, at_mine: bool) -> void:
+	var centre := Vector3(0, TOP, 0.2) if at_mine else Vector3(0, TOP, 0)
+	var half := 0.12 if at_mine else 0.22
+	var h := 0.22 if at_mine else 0.38
+	var pole := Color("c99a5c")
+	for x in [-half, half]:
+		for z in [-half, half]:
+			_box(b, Vector3(0.018, h, 0.018), centre + Vector3(x, 0, z), pole)
+	for y in [h * 0.45, h * 0.95]:
+		for z in [-half, half]:
+			_box(b, Vector3(half * 2.0 + 0.03, 0.014, 0.014), centre + Vector3(0, y, z), pole)
+		for x in [-half, half]:
+			_box(b, Vector3(0.014, 0.014, half * 2.0 + 0.03), centre + Vector3(x, y, 0), pole)
+	# a diagonal brace on the front
+	var brace := BoxMesh.new()
+	brace.size = Vector3(0.012, h * 1.3, 0.012)
+	b.add(brace, _xf(centre + Vector3(0, h * 0.5, half), 0.0, Vector3.ONE, Vector3(0, 0, 0.75)), pole, 0.02, LowPoly.MAIN, _rng)
+	# planks and stones waiting to be used
+	var pile := centre + Vector3(half + 0.12, 0, half * 0.3)
+	for i in 3:
+		_box(b, Vector3(0.18, 0.018, 0.04), pile + Vector3(0, i * 0.018, (i % 2) * 0.03), WOOD_LIGHT, 0.3)
+	_rock(b, pile + Vector3(-0.02, 0, -0.12), 0.6)
+	_rock(b, pile + Vector3(0.05, 0, -0.1), 0.5)
 
 # --- buildings ---------------------------------------------------------------
 
