@@ -1,0 +1,60 @@
+{
+	"day_seconds": 60,
+	"map_radius": 4,
+	"resources": ["people", "corn", "gears", "wishes", "gold"],
+	"start_resources": {"gold": 30, "corn": 20, "people": 10, "gears": 0, "wishes": 0},
+	"tile_price": {"base": 10, "growth": 1.25},
+	"hall_levels": [
+		{"name": "Hut", "cost": {}, "rates": {"gold": 1, "corn": 1}},
+		{"name": "Hall", "cost": {"gold": 40, "gears": 20}, "rates": {"gold": 2, "corn": 2, "people": 1}},
+		{"name": "Keep", "cost": {"gold": 120, "gears": 60, "wishes": 20, "corn": 40, "people": 10}, "rates": {"gold": 3, "corn": 3, "people": 1, "gears": 1}},
+		{"name": "Citadel", "cost": {"gold": 300, "gears": 150, "wishes": 60, "corn": 100, "people": 25}, "rates": {"gold": 5, "corn": 4, "people": 2, "gears": 2}}
+	],
+	"biomes": {
+		"grass": {"name": "Grassland", "allowed": ["home", "farm", "workshop", "market", "shrine"]},
+		"desert": {"name": "Desert", "allowed": ["home", "workshop", "market"]},
+		"snow": {"name": "Snow", "allowed": ["workshop", "shrine"]},
+		"river": {"name": "River", "allowed": ["dock"]},
+		"hollow": {"name": "The Hollow", "allowed": ["shrine"]}
+	},
+	"buildings": {
+		"home": {"name": "Home", "cost": {"gold": 8}, "produces": {"people": 2}, "upkeep": {"corn": 1}},
+		"farm": {"name": "Farm", "cost": {"gold": 6}, "produces": {"corn": 4}, "upkeep": {"people": 1}},
+		"workshop": {"name": "Workshop", "cost": {"gold": 10, "corn": 5}, "produces": {"gears": 3}, "upkeep": {"people": 1}},
+		"market": {"name": "Market", "cost": {"gold": 12, "gears": 4}, "produces": {"gold": 3}, "upkeep": {"people": 1}},
+		"shrine": {"name": "Shrine", "cost": {"gold": 10, "gears": 5}, "produces": {"wishes": 2}, "upkeep": {"people": 1}},
+		"dock": {"name": "Yacht dock", "cost": {"gold": 20, "gears": 8}, "produces": {"gold": 4, "wishes": 1}, "upkeep": {"people": 1, "corn": 1}}
+	},
+	"hollow_shrine": {"wishes": 6, "neighbour_corn_drain": 1},
+	"features": {
+		"mine": {"name": "Mine", "activate_cost": {"gold": 15, "corn": 10}, "produces": {"gears": 5}, "upkeep": {"people": 2}, "demolish_cost": {"gold": 10}}
+	},
+	"neighbour": {"farm_river_bonus": 0.5, "home_mine_penalty": 1, "market_homes_needed": 2, "market_homes_bonus": 1},
+	"map_gen": {
+		"ring_weights": [
+			{"grass": 1},
+			{"grass": 6, "desert": 2, "river": 1},
+			{"grass": 5, "desert": 3, "river": 1, "snow": 1},
+			{"grass": 3, "desert": 3, "river": 1, "snow": 3, "hollow": 0.5},
+			{"grass": 2, "desert": 3, "river": 1, "snow": 4, "hollow": 0.5}
+		],
+		"mine_chance": [0, 0.05, 0.1, 0.15, 0.2],
+		"mine_biomes": ["grass", "desert", "snow"],
+		"min_grass_ring1": 2
+	},
+	"tribute": {
+		"first_day": 10, "interval_step": 1, "min_interval": 5,
+		"picks_min": 2, "picks_max": 3,
+		"base": {"gold": 20, "corn": 20, "gears": 10, "wishes": 5, "people": 5},
+		"growth_per_tribute": 0.5,
+		"settlers": 3, "max_curses": 2,
+		"peek_enabled": false, "peek_cost": 25
+	},
+	"curses": {
+		"sloth": {"name": "Sloth", "factor": 0.5},
+		"blight": {"name": "Blight", "factor": 0.5},
+		"rust": {"name": "Rust", "factor": 0.5},
+		"famine": {"name": "Famine", "factor": 2.0},
+		"barren": {"name": "Barren land", "factor": 0.0}
+	}
+}

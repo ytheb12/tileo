@@ -1,0 +1,116 @@
+extends Control
+## Owns the run, drives the clock, wires the screens together.
+## Space pauses, F toggles fast-forward (x4).
+
+const HexMapView := preload("res://scripts/ui/hex_map_view.gd")
+const TopBar := preload("res://scripts/ui/top_bar.gd")
+const TilePanel := preload("res://scripts/ui/tile_panel.gd")
+const TributePopup := preload("res://scripts/ui/tribute_popup.gd")
+const GameOver := preload("res://scripts/ui/game_over.gd")
+
+var state: GameState
+var balance: Dictionary
+var paused := false
+var fast := false
+var selected := Vector2i.ZERO
+
+var map_view: Node2D
+var top_bar: Control
+var tile_panel: Control
+var tribute_popup: Control
+var game_over: Control
+var best_path := "user://best.json"
+var _game_over_shown := false
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # let clicks reach the map
+	balance = Balance.load_default()
+	var bg := ColorRect.new()
+	bg.color = Color("1d2026")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	map_view = HexMapView.new()
+	map_view.position = Vector2(480, 400)
+	map_view.tile_clicked.connect(_on_tile_clicked)
+	add_child(map_view)
+	top_bar = TopBar.new()
+	add_child(top_bar)
+	tile_panel = TilePanel.new()
+	tile_panel.acted.connect(_refresh)
+	add_child(tile_panel)
+	tribute_popup = TributePopup.new()
+	tribute_popup.continued.connect(func(): state.acknowledge_tribute())
+	add_child(tribute_popup)
+	game_over = GameOver.new()
+	game_over.new_run.connect(func(): new_run(randi()))
+	add_child(game_over)
+	new_run(randi())
+
+func new_run(seed: int) -> void:
+	balance = Balance.load_default()
+	state = GameState.new(balance, seed)
+	paused = false
+	fast = false
+	selected = Vector2i.ZERO
+	_game_over_shown = false
+	tribute_popup.visible = false
+	game_over.visible = false
+	map_view.setup(state)
+	top_bar.setup(state)
+	tile_panel.setup(state)
+	_on_tile_clicked(selected)
+
+func speed() -> float:
+	if paused:
+		return 0.0
+	return 4.0 if fast else 1.0
+
+func _process(delta: float) -> void:
+	if state == null:
+		return
+	if tribute_popup.visible:
+		_refresh()
+		return
+	state.advance(delta * speed())
+	if not state.pending_result.is_empty():
+		tribute_popup.show_result(state.pending_result, balance)
+	if not state.alive and not _game_over_shown:
+		_game_over_shown = true
+		var days := int(floor(state.day))
+		game_over.show_summary(days, _save_best(days), state.seed)
+	_refresh()
+
+## Stores the best score and returns it.
+func _save_best(days: int) -> int:
+	var best := 0
+	if FileAccess.file_exists(best_path):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(best_path))
+		if typeof(data) == TYPE_DICTIONARY:
+			best = int(data.get("best_days", 0))
+	best = maxi(best, days)
+	var f := FileAccess.open(best_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"best_days": best}))
+	return best
+
+func _refresh() -> void:
+	top_bar.refresh(paused, fast)
+	tile_panel.refresh()
+	map_view.queue_redraw()
+
+func _on_tile_clicked(c: Vector2i) -> void:
+	selected = c
+	map_view.selected = c
+	tile_panel.select(c)
+	_refresh()
+
+## _input (not _unhandled_input) so a focused button never swallows Space.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE:
+			paused = not paused
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_F:
+			fast = not fast
+			get_viewport().set_input_as_handled()
