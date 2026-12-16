@@ -4,10 +4,10 @@ extends RefCounted
 ## ArrayMesh. Everything on a tile goes into one builder, so a tile is a single
 ## draw call (two if it has glowing bits). Cheap enough for a modest laptop.
 
-enum { MAIN, GLOW, WATER }   ## buckets: solid, glowing (crystals, lanterns), water
+enum { MAIN, GLOW, WATER, LAMP }   ## buckets: solid, always glowing (crystals), water, lit at dusk (windows)
 
-var _v: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-var _c: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
+var _v: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _c: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
 ## Applied to every point added after it is set (used to scale props up).
 var post := Transform3D.IDENTITY
 

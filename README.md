@@ -15,6 +15,8 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 - Every few days the kingdom demands tribute. You won't know what it wants until it lands. Pay in full, or take a curse. Miss a tribute while holding two curses and the run is over.
 - **Space** pauses, **F** toggles fast-forward (x4).
 - Every number in the game lives in `data/balance.json`. Edit it and press F5 again to try new balance.
+- A day lasts a minute. The sun crosses the sky, the light turns golden at dusk and windows and lanterns light up. The dial in the top bar fills as the day goes. At dawn a "Day N" banner shows and every tile pops up what it made that day.
+- Bigger buildings unlock with the town hall: Craft guild and Lighthouse at Hall, Cathedral and Mint at Keep, Monument at Citadel. They make more but need more settlers to run.
 - Buildings take a few seconds to build (scaffolding goes up and the building rises). They make and use nothing until they're finished.
 - Camera: **left-drag** to move around the map (a click without dragging selects a tile), **right-drag** (or middle-drag) to orbit, **wheel** to zoom, **WASD** / arrows to pan, **Q / E** to turn. **G** turns shadows, ambient occlusion and glow off and on, to compare speed on a weaker laptop.
 

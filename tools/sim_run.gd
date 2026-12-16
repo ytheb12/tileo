@@ -32,6 +32,7 @@ func _initialize() -> void:
 	var paid_total := 0
 	var tributes_total := 0
 	var first_buy_days: Array[float] = []
+	var halls: Array[int] = []
 	for i in runs:
 		var res := _run(1000 + i)
 		ends.append(res.end_day)
@@ -40,11 +41,13 @@ func _initialize() -> void:
 		paid_total += res.paid
 		tributes_total += res.tributes
 		first_buy_days.append(res.fifth_tile_day)
+		halls.append(res.hall)
 	ends.sort()
 	first_buy_days.sort()
-	print("start=%s hut_gold=%s %s runs=%d  median end day %.0f (p25 %.0f, p75 %.0f)  first tribute paid %d%%  tributes paid %d%%  5th tile by day %.1f (median)" % [
+	halls.sort()
+	print("start=%s hut_gold=%s %s runs=%d  median end day %.0f (p25 %.0f, p75 %.0f)  first tribute paid %d%%  tributes paid %d%%  5th tile by day %.1f (median)  hall level reached (median) %d" % [
 		start, hut_gold, overrides, runs, ends[runs / 2], ends[runs / 4], ends[3 * runs / 4],
-		100 * first_paid / runs, 100 * paid_total / maxi(1, tributes_total), first_buy_days[runs / 2]])
+		100 * first_paid / runs, 100 * paid_total / maxi(1, tributes_total), first_buy_days[runs / 2], halls[runs / 2]])
 	quit()
 
 func _run(seed: int) -> Dictionary:
@@ -81,6 +84,7 @@ func _run(seed: int) -> Dictionary:
 		s.advance(dt)
 	if not s.alive:
 		out.end_day = s.day
+	out.hall = s.hall_level
 	return out
 
 func _round(d: Dictionary) -> Dictionary:
@@ -90,7 +94,7 @@ func _round(d: Dictionary) -> Dictionary:
 	return o
 
 const TARGETS := {"corn": 2.0, "people": 1.0, "gold": 3.0, "gears": 2.0, "wishes": 1.0}
-const OPTIONS := {"corn": ["farm"], "people": ["home"], "gold": ["market", "dock"], "gears": ["mine", "workshop"], "wishes": ["shrine"]}
+const OPTIONS := {"corn": ["farm"], "people": ["home"], "gold": ["market", "dock", "mint", "lighthouse"], "gears": ["mine", "workshop", "guild"], "wishes": ["shrine", "lighthouse", "cathedral"]}
 
 ## Greedy turn: raise the weakest rate, saving up when the right move costs
 ## more than we have, and keeping a reserve when a tribute is close.
@@ -99,6 +103,16 @@ func _act(s: GameState) -> void:
 		if s.can_upgrade_hall() and _keeps_reserve(s, s.balance.hall_levels[s.hall_level].cost):
 			s.upgrade_hall()
 			continue
+		# once half the reachable land is ours, save up for the next hall level
+		var reachable := 3 * s.hall_level * (s.hall_level + 1)
+		if s.hall_level < s.balance.hall_levels.size() and s.tiles_bought >= reachable / 2:
+			var r0 := _planned_rates(s)
+			var short := false
+			for k in s.balance.hall_levels[s.hall_level].cost:
+				if s.resources[k] < float(s.balance.hall_levels[s.hall_level].cost[k]) and r0.get(k, 0.0) <= 0.0:
+					short = true  # can never save up this one: fix its rate first
+			if not short:
+				return
 		var r := _planned_rates(s)
 		var needs: Array = TARGETS.keys()
 		needs.sort_custom(func(a, b): return (r.get(a, 0.0) - TARGETS[a]) / TARGETS[a] < (r.get(b, 0.0) - TARGETS[b]) / TARGETS[b])
@@ -139,7 +153,7 @@ func _keeps_reserve(s: GameState, cost: Dictionary) -> bool:
 	return true
 
 enum { DONE, SAVING, IMPOSSIBLE }
-const RESERVE_DAYS := 6
+const RESERVE_DAYS := 4
 
 func _do(ok_reserve: bool, action: Callable) -> int:
 	if not ok_reserve:
@@ -154,6 +168,8 @@ func _try(s: GameState, ids: Array) -> int:
 				if t.owned and t.feature == "mine" and not t.feature_active:
 					var cost: Dictionary = s.balance.features.mine.activate_cost
 					return _do(_keeps_reserve(s, cost), func(): return s.activate_feature(c))
+			continue
+		if not s.hall_allows(id):
 			continue
 		var cost: Dictionary = s.balance.buildings[id].cost
 		for c in s.tiles:
@@ -170,7 +186,7 @@ func _try(s: GameState, ids: Array) -> int:
 			for n in Hex.neighbors(c):
 				if s.tiles.has(n) and s.tiles[n].owned:
 					touches = true
-			var fits: bool = (id == "mine" and t.feature == "mine") or (id != "mine" and t.feature == "" and id in s.balance.biomes[t.biome].allowed)
+			var fits: bool = (id == "mine" and t.feature == "mine") or (id != "mine" and t.feature == "" and s.hall_allows(id) and id in s.balance.biomes[t.biome].allowed)
 			if fits and touches:
 				return _do(_keeps_reserve(s, {"gold": s.tile_price()}), func(): return s.buy(c))
 	return IMPOSSIBLE

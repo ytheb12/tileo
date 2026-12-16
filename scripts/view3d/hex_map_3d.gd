@@ -28,6 +28,12 @@ var _hover := Vector2i(9999, 9999)
 var _mat_main: StandardMaterial3D
 var _mat_glow: StandardMaterial3D
 var _mat_water: ShaderMaterial
+var _mat_lamp: StandardMaterial3D
+var _sky_mat: ProceduralSkyMaterial
+var _overlay: CanvasLayer     ## 2D layer for harvest pop-ups and the day banner
+var _last_day := -1
+## When set (0..1), the light follows this instead of the game clock.
+var time_of_day_override := -1.0
 var _mat_ring_buy: StandardMaterial3D
 var _mat_ring_sel: StandardMaterial3D
 var _ring_mesh: ArrayMesh
@@ -57,6 +63,9 @@ func _ready() -> void:
 	_make_materials()
 	_make_world()
 	_ring_mesh = _make_ring_mesh(0.9, 0.06)
+	_overlay = CanvasLayer.new()
+	_overlay.layer = 5
+	add_child(_overlay)
 	_sel_ring = MeshInstance3D.new()
 	_sel_ring.mesh = _ring_mesh
 	_sel_ring.material_override = _mat_ring_sel
@@ -92,7 +101,7 @@ func queue_redraw() -> void:
 			entry.sig = sig
 			entry.locked = locked
 			var art := TileArt.build(t, state.hall_level, locked, t.owned, step / 10.0 if t.under_construction() else 1.0)
-			entry.mesh.mesh = art.commit([_mat_main, _mat_glow, _mat_water])
+			entry.mesh.mesh = art.commit([_mat_main, _mat_glow, _mat_water, _mat_lamp])
 		_update_build_label(entry, t)
 		var can_buy := state.can_buy(c)
 		if can_buy and not _buy_rings.has(c):
@@ -145,6 +154,12 @@ func _process(delta: float) -> void:
 	_camera_step(delta)
 	if state == null:
 		return
+	var frac := state.day - floorf(state.day)
+	_apply_daylight(time_of_day_override if time_of_day_override >= 0.0 else frac)
+	var today := int(floor(state.day))
+	if _last_day >= 0 and today > _last_day:
+		_dawn(today)
+	_last_day = today
 	# hover / selection lift, eased
 	for c in _tiles:
 		var e: Dictionary = _tiles[c]
@@ -164,6 +179,98 @@ func _process(delta: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 	_mat_ring_buy.emission_energy_multiplier = 0.6 + pulse * 1.2
 	_mat_ring_buy.albedo_color.a = 0.55 + pulse * 0.35
+
+# --- day and night -----------------------------------------------------------------
+
+const SUN_DAY := Color("fff1d6")
+const SUN_DUSK := Color("ff9a5a")
+const SKY_TOP_DAY := Color("4f9fe6")
+const SKY_TOP_DUSK := Color("3b4a8c")
+const HORIZON_DAY := Color("cfe9fb")
+const HORIZON_DUSK := Color("ffb07a")
+
+## How "evening" it is: 0 in the middle of the day, 1 just before dawn.
+static func dusk_amount(frac: float) -> float:
+	var dusk := smoothstep(0.72, 0.97, frac)
+	var dawn := 1.0 - smoothstep(0.0, 0.1, frac)
+	return maxf(dusk, dawn * 0.7)
+
+## The sun crosses the sky once a day; the light warms and lamps come on at dusk.
+func _apply_daylight(frac: float) -> void:
+	var dusk := dusk_amount(frac)
+	var elevation := 18.0 + 42.0 * sin(PI * clampf(frac, 0.0, 1.0))
+	_sun.rotation = Vector3(deg_to_rad(-elevation), deg_to_rad(lerpf(75.0, -75.0, frac)), 0)
+	_sun.light_color = SUN_DAY.lerp(SUN_DUSK, dusk)
+	_sun.light_energy = lerpf(1.25, 0.6, dusk)
+	_sky_mat.sky_top_color = SKY_TOP_DAY.lerp(SKY_TOP_DUSK, dusk)
+	_sky_mat.sky_horizon_color = HORIZON_DAY.lerp(HORIZON_DUSK, dusk)
+	_sky_mat.ground_horizon_color = _sky_mat.sky_horizon_color
+	_env.environment.ambient_light_energy = lerpf(0.9, 0.45, dusk)
+	_env.environment.fog_light_color = _sky_mat.sky_horizon_color
+	_mat_lamp.emission_energy_multiplier = lerpf(0.0, 6.0, dusk)
+	_mat_glow.emission_energy_multiplier = lerpf(2.5, 4.0, dusk)
+
+## A new day: a banner, and each tile shows what it made.
+func _dawn(day: int) -> void:
+	_banner("Day %d" % day)
+	for c in state.tiles:
+		var out := Economy.tile_output(state, c)
+		if out.is_empty():
+			continue
+		var keys: Array = out.keys().filter(func(k): return out[k] >= 1.0)
+		keys.sort_custom(func(a, b): return out[a] > out[b])
+		if keys.is_empty():
+			continue
+		var p := Hex.to_pixel(c, 1.0)
+		var world := Vector3(p.x, BASE_Y + 0.7, p.y)
+		if _cam.is_position_behind(world):
+			continue
+		_popup(_cam.unproject_position(world), keys.slice(0, 2), out)
+
+func _popup(at: Vector2, keys: Array, amounts: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in keys:
+		var icon := ResIcon.new()
+		icon.resource = k
+		icon.custom_minimum_size = Vector2(22, 22)
+		row.add_child(icon)
+		var l := Label.new()
+		l.text = "+%d " % int(round(amounts[k]))
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_color_override("font_color", Color("fff8e6"))
+		l.add_theme_color_override("font_outline_color", Color("4a3222"))
+		l.add_theme_constant_override("outline_size", 6)
+		row.add_child(l)
+	_overlay.add_child(row)
+	row.position = at - Vector2(30, 12)
+	var tw := row.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(row, "position:y", row.position.y - 46.0, 1.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(row, "modulate:a", 0.0, 0.6).set_delay(1.2)
+	tw.chain().tween_callback(row.queue_free)
+
+func _banner(text: String) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PAPER, UiKit.ACCENT, 16, 14))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 34)
+	l.add_theme_color_override("font_color", UiKit.INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(l)
+	_overlay.add_child(panel)
+	var vp := get_viewport().get_visible_rect().size
+	panel.reset_size()
+	panel.position = Vector2(vp.x * 0.42 - panel.size.x / 2.0, vp.y * 0.14)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.3)
+	tw.tween_interval(1.4)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(panel.queue_free)
 
 func _camera_step(delta: float) -> void:
 	var pan := Vector2.ZERO
@@ -277,6 +384,12 @@ func _make_materials() -> void:
 	_mat_water = ShaderMaterial.new()
 	_mat_water.shader = WATER_SHADER
 	_mat_water.set_shader_parameter("wave_height", 0.006)
+	_mat_lamp = StandardMaterial3D.new()
+	_mat_lamp.vertex_color_use_as_albedo = true
+	_mat_lamp.vertex_color_is_srgb = true
+	_mat_lamp.emission_enabled = true
+	_mat_lamp.emission = Color("ffc860")
+	_mat_lamp.emission_energy_multiplier = 0.0
 	_mat_ring_buy = _ring_material(Color("ffd34d"))
 	_mat_ring_sel = _ring_material(Color("ffffff"))
 	_mat_ring_sel.emission_energy_multiplier = 1.5
@@ -299,12 +412,13 @@ func _make_ring_mesh(radius: float, width: float) -> ArrayMesh:
 		var o0 := Vector3(cos(a0), 0, sin(a0))
 		var o1 := Vector3(cos(a1), 0, sin(a1))
 		b.quad(o0 * radius, o1 * radius, o1 * (radius - width), o0 * (radius - width), Color.WHITE, Vector3.UP)
-	return b.commit([null, null, null])
+	return b.commit([null, null, null, null])
 
 func _make_world() -> void:
 	_env = WorldEnvironment.new()
 	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
+	_sky_mat = sky_mat
 	sky_mat.sky_top_color = Color("4f9fe6")
 	sky_mat.sky_horizon_color = Color("cfe9fb")
 	sky_mat.ground_horizon_color = Color("cfe9fb")
