@@ -7,8 +7,7 @@ static func rates(state: GameState) -> Dictionary:
 	var out := {}
 	for r in b.resources:
 		out[r] = 0.0
-	var mult := _production_multipliers(state)
-	_add(out, b.hall_levels[state.hall_level - 1].rates, 1.0, {})
+	_add(out, b.hall_levels[state.hall_level - 1].rates, 1.0, _production_multipliers(state, "town_hall"))
 	for c in state.tiles:
 		var t: Tile = state.tiles[c]
 		if not t.owned:
@@ -17,7 +16,7 @@ static func rates(state: GameState) -> Dictionary:
 		if t.feature != "" and t.feature_active:
 			var f: Dictionary = b.features[t.feature]
 			if not barren:
-				_add(out, f.produces, 1.0, mult)
+				_add(out, f.produces, 1.0, _production_multipliers(state, t.feature))
 			_add(out, f.upkeep, -1.0, {})
 		if t.building == "" or t.building == "town_hall":
 			continue
@@ -28,7 +27,7 @@ static func rates(state: GameState) -> Dictionary:
 		if t.building == "home" and _has_curse(state, "famine"):
 			upkeep.corn = float(upkeep.get("corn", 0)) * float(b.curses.famine.factor)
 		if not barren:
-			_add(out, produces, 1.0, mult)
+			_add(out, produces, 1.0, _production_multipliers(state, t.building))
 		_add(out, upkeep, -1.0, {})
 	return out
 
@@ -66,9 +65,20 @@ static func _neighbour_effects(state: GameState, c: Vector2i, t: Tile, produces:
 						busy += 1
 				upkeep.corn = float(upkeep.get("corn", 0)) + busy * float(b.hollow_shrine.neighbour_corn_drain)
 
-## Multiplier per resource, per building id, applied to positive output only.
-static func _production_multipliers(state: GameState) -> Dictionary:
-	return {}
+## Curse multipliers per resource for one producer (building or feature id).
+static func _production_multipliers(state: GameState, producer: String) -> Dictionary:
+	var cs: Dictionary = state.balance.curses
+	var m := {}
+	for r in state.balance.resources:
+		m[r] = 1.0
+	if _has_curse(state, "sloth"):
+		for r in m:
+			m[r] *= float(cs.sloth.factor)
+	if _has_curse(state, "blight") and producer == "farm":
+		m.corn *= float(cs.blight.factor)
+	if _has_curse(state, "rust") and producer in ["workshop", "mine"]:
+		m.gears *= float(cs.rust.factor)
+	return m
 
 static func _has_curse(state: GameState, id: String) -> bool:
 	for c in state.curses:
