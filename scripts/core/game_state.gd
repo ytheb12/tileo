@@ -1,0 +1,119 @@
+class_name GameState
+extends RefCounted
+## One run: resources, map, town hall, clock, and every player action.
+## Every action returns false and changes nothing when it isn't allowed.
+
+var balance: Dictionary
+var seed: int
+var resources: Dictionary = {}      ## String -> float
+var tiles: Dictionary = {}          ## Vector2i -> Tile
+var hall_level: int = 1             ## 1..4
+var tiles_bought: int = 0           ## excludes the centre
+var day: float = 0.0
+var curses: Array[Dictionary] = []  ## {id: String, biome: String}
+var alive: bool = true
+
+func _init(b: Dictionary, s: int) -> void:
+	balance = b
+	seed = s
+	tiles = MapGen.generate(b, s)
+	for r in b.resources:
+		resources[r] = float(b.start_resources.get(r, 0))
+
+# --- costs -----------------------------------------------------------------
+
+func can_afford(cost: Dictionary) -> bool:
+	for r in cost:
+		if resources.get(r, 0.0) < float(cost[r]):
+			return false
+	return true
+
+func _pay(cost: Dictionary) -> void:
+	for r in cost:
+		resources[r] -= float(cost[r])
+
+# --- land ------------------------------------------------------------------
+
+func tile_price() -> int:
+	var p: Dictionary = balance.tile_price
+	return int(ceil(float(p.base) * pow(float(p.growth), tiles_bought) - 0.000001))
+
+func can_buy(c: Vector2i) -> bool:
+	if not alive or not tiles.has(c) or tiles[c].owned:
+		return false
+	if Hex.ring_of(c) > hall_level:
+		return false
+	var touches := false
+	for n in Hex.neighbors(c):
+		if tiles.has(n) and tiles[n].owned:
+			touches = true
+			break
+	return touches and resources.gold >= tile_price()
+
+func buy(c: Vector2i) -> bool:
+	if not can_buy(c):
+		return false
+	resources.gold -= tile_price()
+	tiles[c].owned = true
+	tiles_bought += 1
+	return true
+
+# --- buildings and features --------------------------------------------------
+
+func can_build(c: Vector2i, id: String) -> bool:
+	if not alive or not tiles.has(c) or not balance.buildings.has(id):
+		return false
+	var t: Tile = tiles[c]
+	if not t.owned or t.building != "" or t.feature != "":
+		return false
+	if not id in balance.biomes[t.biome].allowed:
+		return false
+	return can_afford(balance.buildings[id].cost)
+
+func build(c: Vector2i, id: String) -> bool:
+	if not can_build(c, id):
+		return false
+	_pay(balance.buildings[id].cost)
+	tiles[c].building = id
+	return true
+
+func activate_feature(c: Vector2i) -> bool:
+	if not alive or not tiles.has(c):
+		return false
+	var t: Tile = tiles[c]
+	if not t.owned or t.feature == "" or t.feature_active:
+		return false
+	var cost: Dictionary = balance.features[t.feature].activate_cost
+	if not can_afford(cost):
+		return false
+	_pay(cost)
+	t.feature_active = true
+	return true
+
+func demolish_feature(c: Vector2i) -> bool:
+	if not alive or not tiles.has(c):
+		return false
+	var t: Tile = tiles[c]
+	if not t.owned or t.feature == "":
+		return false
+	var cost: Dictionary = balance.features[t.feature].demolish_cost
+	if not can_afford(cost):
+		return false
+	_pay(cost)
+	t.feature = ""
+	t.feature_active = false
+	return true
+
+# --- town hall ---------------------------------------------------------------
+
+func can_upgrade_hall() -> bool:
+	if not alive or hall_level >= balance.hall_levels.size():
+		return false
+	return can_afford(balance.hall_levels[hall_level].cost)
+
+func upgrade_hall() -> bool:
+	if not can_upgrade_hall():
+		return false
+	_pay(balance.hall_levels[hall_level].cost)
+	hall_level += 1
+	return true
