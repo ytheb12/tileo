@@ -64,6 +64,10 @@ func _draw() -> void:
 			var text_col := Color.BLACK if t.biome in ["desert", "snow"] else Color.WHITE
 			draw_string(font, p + Vector2(-SIZE, 6), label, HORIZONTAL_ALIGNMENT_CENTER, SIZE * 2, 18, text_col)
 
+## Where tile `c`'s centre is on screen (used by tests to click it).
+func screen_point(c: Vector2i) -> Vector2:
+	return get_global_transform() * Hex.to_pixel(c, SIZE)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if state == null:
 		return

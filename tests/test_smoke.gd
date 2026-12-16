@@ -70,7 +70,7 @@ func test_click_selects_tile() -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
-	ev.position = m.map_view.get_global_transform() * Hex.to_pixel(c, m.map_view.SIZE)
+	ev.position = m.map_view.screen_point(c)
 	m.get_viewport().push_input(ev)
 	assert_eq(m.selected, c)
 	m.free()
