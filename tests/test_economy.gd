@@ -23,15 +23,16 @@ func _rate(r: String) -> float:
 	return s.rates().get(r, 0.0)
 
 func test_base_rates() -> void:
-	assert_eq(_rate("gold"), 3)
+	assert_eq(_rate("gold"), 4)
 	assert_eq(_rate("corn"), 1)
-	for r in ["people", "gears", "wishes"]:
+	assert_eq(_rate("people"), 1)
+	for r in ["gears", "wishes"]:
 		assert_eq(_rate(r), 0, r)
 
 func test_farm_plain() -> void:
 	_place(A, "farm")
 	assert_eq(_rate("corn"), 1 + 4)
-	assert_eq(_rate("people"), -1)
+	assert_eq(_rate("people"), 1 - 1)
 
 func test_farm_river_bonus() -> void:
 	_place(A, "farm")
@@ -43,23 +44,23 @@ func test_home_next_to_mine() -> void:
 	s.tiles[B].owned = true
 	s.tiles[B].feature = "mine"
 	s.tiles[B].feature_active = true
-	# home +2-1 people, mine -2 people
-	assert_eq(_rate("people"), 1 - 2)
+	# hall +1, home +3-1 people, mine -2 people
+	assert_eq(_rate("people"), 1 + 2 - 2)
 	assert_eq(_rate("gears"), 5)
 
 func test_inactive_mine_does_nothing() -> void:
 	_place(A, "home")
 	s.tiles[B].owned = true
 	s.tiles[B].feature = "mine"
-	assert_eq(_rate("people"), 2)
+	assert_eq(_rate("people"), 1 + 3)
 	assert_eq(_rate("gears"), 0)
 
 func test_market_homes() -> void:
 	_place(A, "market")
 	_place(B, "home")
 	_place(C, "home")
-	# hall 3 + market 3 + bonus 1
-	assert_eq(_rate("gold"), 3 + 3 + 1)
+	# hall 4 + market 5 + bonus 1
+	assert_eq(_rate("gold"), 4 + 5 + 1)
 
 func test_hollow_drain() -> void:
 	_place(A, "shrine", "hollow")
@@ -94,5 +95,5 @@ func test_tile_output_matches_rates() -> void:
 		for r in o:
 			total[r] = total.get(r, 0.0) + o[r]
 	assert_eq(Economy.tile_output(s, A).get("corn", 0.0), 4.0)
-	assert_eq(total.get("people", 0.0), 2.0, "home makes 2 settlers")
+	assert_eq(total.get("people", 0.0), 1.0 + 3.0, "hall 1 + home 3 settlers")
 	assert_eq(Economy.tile_output(s, Vector2i.ZERO).get("gold", 0.0), float(b.hall_levels[0].rates.gold))

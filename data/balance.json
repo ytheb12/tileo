@@ -3,9 +3,9 @@
 	"map_radius": 4,
 	"resources": ["people", "corn", "gears", "wishes", "gold"],
 	"start_resources": {"gold": 100, "corn": 40, "people": 10, "gears": 15, "wishes": 0},
-	"tile_price": {"base": 10, "growth": 1.25},
+	"tile_price": {"base": 10, "growth": 1.15},
 	"hall_levels": [
-		{"name": "Hut", "cost": {}, "rates": {"gold": 3, "corn": 1}},
+		{"name": "Hut", "cost": {}, "rates": {"gold": 4, "corn": 1, "people": 1}},
 		{"name": "Hall", "cost": {"gold": 40, "gears": 20}, "rates": {"gold": 5, "corn": 2, "people": 1}},
 		{"name": "Keep", "cost": {"gold": 120, "gears": 60, "wishes": 20, "corn": 40, "people": 10}, "rates": {"gold": 7, "corn": 3, "people": 1, "gears": 1}},
 		{"name": "Citadel", "cost": {"gold": 300, "gears": 150, "wishes": 60, "corn": 100, "people": 25}, "rates": {"gold": 10, "corn": 4, "people": 2, "gears": 2}}
@@ -18,10 +18,10 @@
 		"hollow": {"name": "The Hollow", "allowed": ["shrine", "cathedral"]}
 	},
 	"buildings": {
-		"home": {"name": "Home", "build_days": 0.25, "cost": {"gold": 8}, "produces": {"people": 2}, "upkeep": {"corn": 1}},
+		"home": {"name": "Home", "build_days": 0.25, "cost": {"gold": 8}, "produces": {"people": 3}, "upkeep": {"corn": 1}},
 		"farm": {"name": "Farm", "build_days": 0.2, "cost": {"gold": 6}, "produces": {"corn": 4}, "upkeep": {"people": 1}},
 		"workshop": {"name": "Workshop", "build_days": 0.35, "cost": {"gold": 10, "corn": 5}, "produces": {"gears": 3}, "upkeep": {"people": 1}},
-		"market": {"name": "Market", "build_days": 0.35, "cost": {"gold": 12, "gears": 4}, "produces": {"gold": 3}, "upkeep": {"people": 1}},
+		"market": {"name": "Market", "build_days": 0.35, "cost": {"gold": 12, "gears": 4}, "produces": {"gold": 5}, "upkeep": {"people": 1}},
 		"shrine": {"name": "Shrine", "build_days": 0.4, "cost": {"gold": 10, "gears": 5}, "produces": {"wishes": 2}, "upkeep": {"people": 1}},
 		"dock": {"name": "Yacht dock", "build_days": 0.5, "cost": {"gold": 20, "gears": 8}, "produces": {"gold": 4, "wishes": 1}, "upkeep": {"people": 1, "corn": 1}},
 		"guild": {"name": "Craft guild", "requires_hall": 2, "build_days": 0.5, "cost": {"gold": 40, "gears": 10}, "produces": {"gears": 4, "gold": 2}, "upkeep": {"people": 3}},

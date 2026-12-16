@@ -27,6 +27,7 @@ func test_schedule() -> void:
 	for i in 7:
 		days.append(s.next_tribute_day)
 		_land_tribute()
+		assert_true(s.pay_tribute())
 		assert_eq(s.pending_result.outcome, "paid")
 		s.acknowledge_tribute()
 	assert_eq(days, [10.0, 19.0, 27.0, 34.0, 40.0, 45.0, 50.0])
@@ -53,6 +54,8 @@ func test_pay_in_full() -> void:
 	var demand := s.pending_demand.duplicate()
 	var before := s.resources.duplicate()
 	_land_tribute()
+	assert_eq(s.pending_result.outcome, "due")
+	assert_true(s.pay_tribute())
 	assert_eq(s.pending_result.outcome, "paid")
 	for r in b.resources:
 		var expect: float = before[r] - float(demand.get(r, 0)) + (3.0 if r == "people" else 0.0)
@@ -68,6 +71,8 @@ func test_short_takes_nothing() -> void:
 	s.hall_level = 1
 	b.hall_levels[0].rates = {}
 	_land_tribute()
+	assert_false(s.pay_tribute(), "can't pay")
+	assert_true(s.refuse_tribute())
 	assert_eq(s.pending_result.outcome, "cursed")
 	for r in b.resources:
 		assert_eq(s.resources[r], 0.0, r)
@@ -80,6 +85,7 @@ func test_death() -> void:
 	s.curses.append(s.make_curse("sloth"))
 	s.curses.append(s.make_curse("blight"))
 	_land_tribute()
+	assert_true(s.refuse_tribute())
 	assert_eq(s.pending_result.outcome, "dead")
 	assert_false(s.alive)
 
@@ -90,8 +96,25 @@ func test_cross_tribute_in_one_step() -> void:
 	assert_false(s.pending_result.is_empty())
 	var snapshot := s.resources.duplicate()
 	s.advance(600.0)
-	assert_eq(s.day, 10.0, "frozen until acknowledged")
+	assert_eq(s.day, 10.0, "frozen until answered")
 	assert_eq(s.resources, snapshot)
+	s.acknowledge_tribute()
+	assert_true(s.tribute_due(), "can't skip the choice")
+
+func test_choose_curse_while_rich() -> void:
+	_rich()
+	_land_tribute()
+	var offered: Dictionary = s.pending_result.curse
+	var before := s.resources.duplicate()
+	assert_true(s.can_pay_tribute())
+	assert_true(s.refuse_tribute())
+	assert_eq(s.pending_result.outcome, "cursed")
+	assert_eq(s.resources, before, "refusing takes nothing")
+	assert_eq(s.curses.size(), 1)
+	assert_eq(s.curses[0].id, offered.id, "the curse shown is the one you get")
+	s.acknowledge_tribute()
+	assert_true(s.pending_result.is_empty())
+	assert_eq(s.next_tribute_day, 19.0)
 
 func test_days_until() -> void:
 	s.day = 3.2
@@ -103,7 +126,7 @@ func test_sloth_halves_production() -> void:
 	s.curses.append(s.make_curse("sloth"))
 	# hall corn 1 and farm 4, both halved
 	assert_eq(s.rates().corn, 2.5)
-	assert_eq(s.rates().people, -1)
+	assert_eq(s.rates().people, 0.5 - 1)  # hall settlers halved, farm staff not
 
 func test_blight_only_farms() -> void:
 	s.tiles[A].owned = true

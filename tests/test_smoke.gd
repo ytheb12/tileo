@@ -23,14 +23,32 @@ func _kill(m) -> void:
 	m.state.curses.append(m.state.make_curse("blight"))
 	m.state.day = m.state.next_tribute_day - 0.01
 	m._process(1.0)
+	m.tribute_popup.refused.emit()  # holding two curses: refusing ends the run
+	m._process(0.1)
 
 func test_tribute_popup_shows_and_continues() -> void:
 	var m = _spawn()
 	m.state.day = m.state.next_tribute_day - 0.01
 	m._process(1.0)
 	assert_true(m.tribute_popup.visible)
+	assert_true(m.state.tribute_due())
+	m.tribute_popup.refused.emit()
+	assert_eq(m.state.pending_result.outcome, "cursed")
+	assert_true(m.tribute_popup.visible, "shows what happened")
 	m.tribute_popup.continue_pressed()
 	assert_false(m.tribute_popup.visible)
+	assert_true(m.state.pending_result.is_empty())
+	m.free()
+
+func test_pay_from_the_board() -> void:
+	var m = _spawn()
+	for r in m.state.resources:
+		m.state.resources[r] = 10000.0
+	m.state.day = m.state.next_tribute_day - 0.01
+	m._process(1.0)
+	m.tribute_popup.paid.emit()
+	assert_eq(m.state.pending_result.outcome, "paid")
+	m.tribute_popup.continue_pressed()
 	assert_true(m.state.pending_result.is_empty())
 	m.free()
 
@@ -138,4 +156,18 @@ func test_top_bar_matches_game_over_days() -> void:
 	m.state.day = 10.0
 	m._refresh()
 	assert_eq(m.top_bar.day_label.text, "Days survived 10")
+	m.free()
+
+func test_demolish_needs_two_clicks() -> void:
+	var m = _spawn()
+	var c := Vector2i(1, 0)
+	m.state.tiles[c].biome = "grass"
+	m.state.tiles[c].feature = ""
+	m.state.buy(c)
+	m.state.build(c, "farm")
+	m._on_tile_clicked(c)
+	_button(m, "Demolish").pressed.emit()
+	assert_eq(m.state.tiles[c].building, "farm", "first click only asks")
+	_button(m, "Click again").pressed.emit()
+	assert_eq(m.state.tiles[c].building, "")
 	m.free()

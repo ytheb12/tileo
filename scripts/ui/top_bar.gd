@@ -97,7 +97,7 @@ func refresh(paused: bool, fast: bool) -> void:
 	day_label.text = "Days survived %d" % int(floor(state.day))
 	dial.fraction = state.day - floorf(state.day)
 	var left := state.days_until_tribute()
-	tribute_label.text = "Tribute in %d day%s" % [left, "" if left == 1 else "s"]
+	tribute_label.text = "Reckoning in %d day%s" % [left, "" if left == 1 else "s"]
 	tribute_chip.add_theme_stylebox_override("panel", _tribute_soon_style if left <= 2 else _tribute_style)
 	curse_label.text = "Curses %d/%d: %s" % [state.curses.size(), int(state.balance.tribute.max_curses), curse_text]
 	var mode := "Paused" if paused else ("Speed x4" if fast else "Speed x1")

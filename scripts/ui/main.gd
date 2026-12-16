@@ -49,6 +49,12 @@ func _ready() -> void:
 	add_child(tile_panel)
 	tribute_popup = TributePopup.new()
 	tribute_popup.continued.connect(func(): state.acknowledge_tribute())
+	tribute_popup.paid.connect(func():
+		if state.pay_tribute():
+			tribute_popup.show_result(state.pending_result, balance))
+	tribute_popup.refused.connect(func():
+		if state.refuse_tribute():
+			tribute_popup.show_result(state.pending_result, balance))
 	add_child(tribute_popup)
 	game_over = GameOver.new()
 	game_over.new_run.connect(func(): new_run(randi()))
@@ -80,13 +86,18 @@ func _process(delta: float) -> void:
 	if tribute_popup.visible:
 		_refresh()
 		return
-	state.advance(delta * speed())
-	if not state.pending_result.is_empty():
-		tribute_popup.show_result(state.pending_result, balance)
 	if not state.alive and not _game_over_shown:
-		_game_over_shown = true
-		var days := int(floor(state.day))
-		game_over.show_summary(days, _save_best(days), state.seed)
+		_show_game_over()
+		return
+	state.advance(delta * speed())
+	if state.tribute_due():
+		tribute_popup.show_due(state)
+	_refresh()
+
+func _show_game_over() -> void:
+	_game_over_shown = true
+	var days := int(floor(state.day))
+	game_over.show_summary(days, _save_best(days), state.seed)
 	_refresh()
 
 ## Stores the best score and returns it.

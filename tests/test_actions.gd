@@ -28,7 +28,7 @@ func test_buy_rules() -> void:
 	assert_false(s.can_buy(R2_TOUCH), "ring 2 locked at hall 1")
 	assert_true(s.buy(R1))
 	assert_eq(s.resources.gold, float(b.start_resources.gold) - 10)
-	assert_eq(s.tile_price(), 13)
+	assert_eq(s.tile_price(), 12)  # 10 * 1.15, rounded up
 	assert_false(s.buy(R1), "already owned")
 
 func test_buy_needs_neighbour() -> void:
@@ -116,3 +116,18 @@ func test_each_hall_level_pays_more_gold() -> void:
 	for lvl in b.hall_levels:
 		assert_true(float(lvl.rates.gold) > last, "%s" % lvl.name)
 		last = float(lvl.rates.gold)
+
+func test_demolish_building_refunds_half() -> void:
+	s.buy(R1)
+	assert_true(s.build(R1, "farm"))
+	var gold: float = s.resources.gold
+	assert_true(s.demolish_building(R1))
+	assert_eq(s.tiles[R1].building, "")
+	assert_false(s.tiles[R1].under_construction())
+	assert_eq(s.resources.gold, gold + 3.0, "half of 6 gold back")
+	assert_true(s.build(R1, "home"), "tile is free again")
+
+func test_cannot_demolish_town_hall_or_empty() -> void:
+	assert_false(s.demolish_building(Vector2i.ZERO))
+	s.buy(R1)
+	assert_false(s.demolish_building(R1))

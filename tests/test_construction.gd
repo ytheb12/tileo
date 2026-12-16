@@ -23,7 +23,7 @@ func test_new_building_waits() -> void:
 	assert_true(s.tiles[A].under_construction())
 	assert_eq(s.tiles[A].build_progress(), 0.0)
 	assert_eq(_rate("corn"), base_corn, "no corn while building")
-	assert_eq(_rate("people"), 0.0, "no staff while building")
+	assert_eq(_rate("people"), float(b.hall_levels[0].rates.people), "no staff while building")
 
 func test_building_finishes_and_produces() -> void:
 	s.build(A, "farm")

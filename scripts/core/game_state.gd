@@ -16,7 +16,10 @@ var rng := RandomNumberGenerator.new()
 var tribute_number: int = 0          ## tributes already landed
 var next_tribute_day: float = 0.0
 var pending_demand: Dictionary = {}  ## hidden from the player
-var pending_result: Dictionary = {}  ## {demand, outcome, curse}; cleared by acknowledge_tribute()
+## While a tribute is waiting on the player: {demand, outcome: "due", curse: the curse
+## refusing would bring}. After pay_tribute() / refuse_tribute(): outcome is "paid",
+## "cursed" or "dead". Cleared by acknowledge_tribute().
+var pending_result: Dictionary = {}
 
 func _init(b: Dictionary, s: int) -> void:
 	balance = b
@@ -186,7 +189,72 @@ func days_until_tribute() -> int:
 	return int(ceil(next_tribute_day - day - 0.000001))
 
 func acknowledge_tribute() -> void:
+	if tribute_due():
+		return  # the player has to choose first
 	pending_result = {}
+
+## True while a tribute has landed and the player hasn't chosen yet.
+func tribute_due() -> bool:
+	return pending_result.get("outcome", "") == "due"
+
+func can_pay_tribute() -> bool:
+	return tribute_due() and can_afford(pending_result.demand)
+
+## Pays in full: three settlers arrive and the oldest curse lifts.
+func pay_tribute() -> bool:
+	if not can_pay_tribute():
+		return false
+	_pay(pending_result.demand)
+	resources.people += float(balance.tribute.settlers)
+	if not curses.is_empty():
+		curses.pop_front()
+	_finish_tribute("paid")
+	return true
+
+## Refuses: take the offered curse, or fall if already holding the most.
+func refuse_tribute() -> bool:
+	if not tribute_due():
+		return false
+	if curses.size() >= int(balance.tribute.max_curses):
+		alive = false
+		_finish_tribute("dead")
+	else:
+		curses.append(pending_result.curse)
+		_finish_tribute("cursed")
+	return true
+
+## Demolishes a finished or half-built building; you get part of its cost back.
+func demolish_building(c: Vector2i) -> bool:
+	if not alive or not tiles.has(c):
+		return false
+	var t: Tile = tiles[c]
+	if not t.owned or t.building == "" or t.building == "town_hall":
+		return false
+	var refund := demolish_refund(t.building)
+	for r in refund:
+		resources[r] = resources.get(r, 0.0) + float(refund[r])
+	t.building = ""
+	t.build_left = 0.0
+	t.build_total = 0.0
+	return true
+
+## What demolishing a building gives back (a share of its cost, rounded down).
+func demolish_refund(id: String) -> Dictionary:
+	var share := float(balance.get("demolish_refund", 0.5))
+	var out := {}
+	for r in balance.buildings[id].cost:
+		var v := int(floor(float(balance.buildings[id].cost[r]) * share))
+		if v > 0:
+			out[r] = v
+	return out
+
+func _finish_tribute(outcome: String) -> void:
+	pending_result.outcome = outcome
+	if outcome != "cursed":
+		pending_result.curse = {}
+	tribute_number += 1
+	if alive:
+		_schedule_next_tribute()
 
 ## Pays the peek cost and returns the hidden demand, or {} if not allowed.
 func peek() -> Dictionary:
@@ -224,24 +292,6 @@ func _schedule_next_tribute() -> void:
 	next_tribute_day += Tribute.interval_after(tribute_number, balance.tribute)
 	pending_demand = Tribute.make_demand(tribute_number + 1, balance.tribute, rng)
 
+## A tribute lands: the clock stops until the player pays or refuses.
 func _resolve_tribute() -> void:
-	var t: Dictionary = balance.tribute
-	var result := {"demand": pending_demand, "outcome": "", "curse": {}}
-	if can_afford(pending_demand):
-		_pay(pending_demand)
-		resources.people += float(t.settlers)
-		if not curses.is_empty():
-			curses.pop_front()
-		result.outcome = "paid"
-	elif curses.size() >= int(t.max_curses):
-		alive = false
-		result.outcome = "dead"
-	else:
-		var c := _random_curse()
-		curses.append(c)
-		result.curse = c
-		result.outcome = "cursed"
-	tribute_number += 1
-	pending_result = result
-	if alive:
-		_schedule_next_tribute()
+	pending_result = {"demand": pending_demand, "outcome": "due", "curse": _random_curse()}
