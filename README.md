@@ -1,4 +1,4 @@
-# Tribute
+# Tileo
 
 A proof-of-concept hex-tile survival game: grow your settlement ring by ring and survive the kingdom's blind, escalating tributes.
 
