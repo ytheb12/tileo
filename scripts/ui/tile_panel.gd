@@ -14,13 +14,16 @@ var title: Label
 var swatch: ColorRect
 var info: Label
 var progress: ProgressBar
+var rates_card: PanelContainer
+var rates_box: VBoxContainer
+var _rates_sig := ""
 var buttons: VBoxContainer
 var checks: Array = []  ## [Button, Callable that says if it's allowed]
 var _confirm_demolish := false  ## first click on Demolish asks for a second
 
 func _ready() -> void:
-	position = Vector2(950, 112)
-	custom_minimum_size = Vector2(310, 0)
+	position = Vector2(915, 112)
+	custom_minimum_size = Vector2(350, 0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	add_child(box)
@@ -39,6 +42,16 @@ func _ready() -> void:
 	info.add_theme_color_override("font_color", UiKit.INK_SOFT)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD
 	box.add_child(info)
+	rates_card = PanelContainer.new()
+	var rs := StyleBoxFlat.new()
+	rs.bg_color = UiKit.PAPER_DARK
+	rs.set_corner_radius_all(10)
+	rs.set_content_margin_all(8)
+	rates_card.add_theme_stylebox_override("panel", rs)
+	box.add_child(rates_card)
+	rates_box = VBoxContainer.new()
+	rates_box.add_theme_constant_override("separation", 4)
+	rates_card.add_child(rates_box)
 	progress = ProgressBar.new()
 	progress.show_percentage = false
 	progress.custom_minimum_size = Vector2(0, 12)
@@ -65,23 +78,23 @@ func select(c: Vector2i) -> void:
 
 ## A button whose text names the action, with its cost as icons on the right
 ## (or, when `note` is set, that note instead, e.g. "Needs Keep").
-func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable, note := "") -> void:
+func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable, note := "", refund := false) -> void:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 38)
-	var row := UiKit.cost_row(cost)
+	var row := UiKit.cost_row(cost, 18, 15, "+" if refund else "", UiKit.GOOD if refund else UiKit.INK)
 	if note != "":
 		row = HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l := Label.new()
 		l.text = note
-		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_font_size_override("font_size", 13)
 		l.add_theme_color_override("font_color", UiKit.WOOD_DARK)
 		row.add_child(l)
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	row.offset_left = -150
+	row.offset_left = -170
 	row.offset_right = -10
 	row.offset_top = -11
 	row.offset_bottom = 11
@@ -118,31 +131,53 @@ func _rebuild() -> void:
 	elif t.owned and t.building != "":
 		var bd: Dictionary = b.buildings[t.building]
 		var back := state.demolish_refund(t.building)
-		var back_text := "get back " + ", ".join(back.keys().map(func(r): return "%d %s" % [back[r], UiKit.name_of(r).to_lower()])) if not back.is_empty() else "no refund"
 		if not _confirm_demolish:
-			_add("Demolish %s" % bd.name, {}, func(): return true, func():
+			_add("Demolish", back, func(): return true, func():
 				_confirm_demolish = true
 				_rebuild()
-				return false, back_text)
+				return false, "", true)
 		else:
-			_add("Click again to demolish", {}, func(): return true, func():
+			_add("Click again to demolish", back, func(): return true, func():
 				_confirm_demolish = false
-				return state.demolish_building(c), back_text)
+				return state.demolish_building(c), "", true)
 	elif t.owned and t.building == "":
 		for id in b.biomes[t.biome].allowed:
 			var bd: Dictionary = b.buildings[id]
 			var note := ""
 			if not state.hall_allows(id):
-				note = "Needs %s" % b.hall_levels[int(bd.requires_hall) - 1].name
+				note = "Needs town hall lv %d" % int(bd.requires_hall)
 			_add("Build %s" % bd.name, bd.cost, func(): return state.can_build(c, id), func(): return state.build(c, id), note)
 
-func _rates_text(produces: Dictionary, upkeep: Dictionary) -> String:
-	var parts: Array[String] = []
-	for r in produces:
-		parts.append("+%s %s" % [str(produces[r]), UiKit.name_of(r)])
-	for r in upkeep:
-		parts.append("-%s %s" % [str(upkeep[r]), UiKit.name_of(r)])
-	return ", ".join(parts) + " a day"
+## Fills the rates card: what this tile makes and uses each day, as icon chips.
+func _show_rates(produces: Dictionary, upkeep: Dictionary, heading: String) -> void:
+	var sig := "%s|%s|%s" % [produces, upkeep, heading]
+	if sig == _rates_sig:
+		return
+	_rates_sig = sig
+	for c in rates_box.get_children():
+		rates_box.remove_child(c)
+		c.queue_free()
+	rates_card.visible = not (produces.is_empty() and upkeep.is_empty())
+	if not rates_card.visible:
+		return
+	var h := Label.new()
+	h.text = heading
+	h.add_theme_font_size_override("font_size", 13)
+	h.add_theme_color_override("font_color", UiKit.INK_SOFT)
+	rates_box.add_child(h)
+	for pair in [["Makes", produces, "+", UiKit.GOOD], ["Uses", upkeep, "-", UiKit.BAD]]:
+		var amounts: Dictionary = pair[1]
+		if amounts.is_empty():
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var l := Label.new()
+		l.text = pair[0]
+		l.custom_minimum_size = Vector2(52, 0)
+		l.add_theme_font_size_override("font_size", 15)
+		row.add_child(l)
+		row.add_child(UiKit.cost_row(amounts, 20, 16, pair[2], pair[3]))
+		rates_box.add_child(row)
 
 func refresh() -> void:
 	if state == null or not state.tiles.has(coord):
@@ -152,31 +187,50 @@ func refresh() -> void:
 	var ring := Hex.ring_of(coord)
 	swatch.color = BIOME_TINT.get(t.biome, Color.GRAY)
 	var lines: Array[String] = []
+	var produces := {}
+	var upkeep := {}
+	var heading := "Per day"
 	if t.building == "town_hall":
-		title.text = "Town hall: %s" % b.hall_levels[state.hall_level - 1].name
-		lines.append("Level %d. Each upgrade opens the next ring of land." % state.hall_level)
+		title.text = b.hall_levels[state.hall_level - 1].name
+		lines.append("Your town hall, level %d of %d. Each upgrade opens the next ring of land." % [state.hall_level, b.hall_levels.size()])
+		produces = Economy.tile_output(state, coord)
 	elif t.building != "":
 		var bd: Dictionary = b.buildings[t.building]
 		title.text = bd.name
-		lines.append("%s, ring %d" % [b.biomes[t.biome].name, ring])
-		lines.append(_rates_text(bd.produces, bd.upkeep))
+		lines.append(b.biomes[t.biome].name)
+		if t.under_construction():
+			produces = bd.produces
+			upkeep = bd.upkeep
+			heading = "Per day, once built"
+		else:
+			var a := Economy.tile_amounts(state, coord)
+			produces = a.produces
+			upkeep = a.upkeep
 	elif t.feature != "":
 		var f: Dictionary = b.features[t.feature]
 		title.text = f.name
-		lines.append("%s, ring %d. %s" % [b.biomes[t.biome].name, ring, "Working" if t.feature_active else "Boarded up"])
-		lines.append(_rates_text(f.produces, f.upkeep))
+		lines.append("%s. %s" % [b.biomes[t.biome].name, "Working" if t.feature_active and not t.under_construction() else ("Opening" if t.feature_active else "Boarded up")])
+		if t.feature_active and not t.under_construction():
+			var a := Economy.tile_amounts(state, coord)
+			produces = a.produces
+			upkeep = a.upkeep
+		else:
+			produces = f.produces
+			upkeep = f.upkeep
+			heading = "Per day, once open"
 	else:
 		title.text = b.biomes[t.biome].name
-		lines.append("Ring %d" % ring)
 	if ring > state.hall_level:
-		lines.append("Locked: upgrade the town hall to reach ring %d." % ring)
+		lines.append("Locked until %s." % UiKit.hall_need(ring))
 	elif not t.owned:
 		lines.append("Not yours yet.")
+	_show_rates(produces, upkeep, heading)
 	progress.visible = t.under_construction()
 	if t.under_construction():
 		progress.value = t.build_progress() * 100.0
 		var secs := int(ceil(t.build_left * float(b.day_seconds)))
-		lines.append("Under construction: %d%%, %ds left. It works once it's finished." % [int(t.build_progress() * 100.0), secs])
+		lines.append("Under construction, %ds left." % secs)
 	info.text = "\n".join(lines)
+	info.visible = not lines.is_empty()
 	for pair in checks:
 		pair[0].disabled = not state.alive or not pair[1].call()

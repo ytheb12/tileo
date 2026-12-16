@@ -155,7 +155,8 @@ func test_top_bar_matches_game_over_days() -> void:
 	var m = _spawn()
 	m.state.day = 10.0
 	m._refresh()
-	assert_eq(m.top_bar.day_label.text, "Days survived 10")
+	assert_eq(m.top_bar.dial.day, 10)
+	assert_eq(m.top_bar.dial.tooltip_text, "Days survived 10")
 	m.free()
 
 func test_demolish_needs_two_clicks() -> void:
@@ -170,4 +171,18 @@ func test_demolish_needs_two_clicks() -> void:
 	assert_eq(m.state.tiles[c].building, "farm", "first click only asks")
 	_button(m, "Click again").pressed.emit()
 	assert_eq(m.state.tiles[c].building, "")
+	m.free()
+
+func test_speed_buttons_and_curse_badges() -> void:
+	var m = _spawn()
+	m.top_bar.speed_buttons["fast"].pressed.emit()
+	assert_true(m.fast and not m.paused, "fast button speeds up")
+	m.top_bar.speed_buttons["pause"].pressed.emit()
+	assert_true(m.paused, "pause button pauses")
+	assert_true(m.top_bar.speed_buttons["pause"].button_pressed, "pause shows pressed")
+	m.state.curses.append(m.state.make_curse("sloth"))
+	m._refresh()
+	assert_eq(m.top_bar.curse_badges[0].id, "sloth")
+	assert_eq(m.top_bar.curse_badges[1].id, "")
+	assert_true(m.top_bar.curse_badges[0].tooltip_text.begins_with("Sloth"))
 	m.free()

@@ -14,7 +14,7 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 - Yellow-outlined tiles can be bought. Dark tiles are locked until you upgrade the town hall (the centre tile).
 - Every few days the Reckoning comes: the crown's collectors demand resources. You won't know what they want until they arrive. Pay in full (3 settlers arrive and your oldest curse lifts), or refuse and take the curse on offer, which is sometimes the smarter play. Refuse while holding two curses and the run is over.
 - Select a building and press Demolish twice to tear it down; you get half its cost back.
-- **Space** pauses, **F** toggles fast-forward (x4).
+- **Space** pauses, **F** toggles fast-forward (x4), or use the pause, play and fast buttons on the status ribbon. The ribbon also shows the day on its clock, days left until the Reckoning, and your curses as badges (hover one to see what it does).
 - Every number in the game lives in `data/balance.json`. Edit it and press F5 again to try new balance.
 - A day lasts a minute. The sun crosses the sky, the light turns golden at dusk and windows and lanterns light up. The dial in the top bar fills as the day goes. At dawn a "Day N" banner shows and every tile pops up what it made that day.
 - Bigger buildings unlock with the town hall: Craft guild and Lighthouse at Hall, Cathedral and Mint at Keep, Monument at Citadel. They make more but need more settlers to run.
