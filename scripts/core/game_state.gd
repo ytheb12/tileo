@@ -117,3 +117,21 @@ func upgrade_hall() -> bool:
 	_pay(balance.hall_levels[hall_level].cost)
 	hall_level += 1
 	return true
+
+# --- economy and time ----------------------------------------------------------
+
+func rates() -> Dictionary:
+	return Economy.rates(self)
+
+## Advance the clock by real seconds; stockpiles never go below zero.
+func advance(seconds: float) -> void:
+	if not alive or seconds <= 0.0:
+		return
+	_apply(seconds)
+
+func _apply(seconds: float) -> void:
+	var day_seconds := float(balance.day_seconds)
+	var r := rates()
+	for k in r:
+		resources[k] = maxf(0.0, resources.get(k, 0.0) + r[k] * seconds / day_seconds)
+	day += seconds / day_seconds

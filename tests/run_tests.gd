@@ -1,7 +1,18 @@
 extends SceneTree
 ## Runs every test_* method in res://tests/test_*.gd. Exit 1 on any failure.
 
+class ErrorCounter extends Logger:
+	var count := 0
+	var last := ""
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtrace: Array[ScriptBacktrace]) -> void:
+		count += 1
+		last = "%s %s (%s:%d)" % [code, rationale, file, line]
+	func _log_message(message: String, error: bool) -> void:
+		pass
+
 func _init() -> void:
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
 	var passed := 0
 	var failed := 0
 	var dir := DirAccess.open("res://tests")
@@ -23,7 +34,10 @@ func _init() -> void:
 			var inst = script.new()
 			if inst.has_method("before_each"):
 				inst.before_each()
+			var errors_before := errors.count
 			inst.call(name)
+			if errors.count > errors_before:
+				inst.failures.append("runtime error: " + errors.last)
 			if inst.failures.is_empty():
 				passed += 1
 				print("PASS %s::%s" % [f, name])
