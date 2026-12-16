@@ -437,11 +437,13 @@ func _make_world() -> void:
 	env.tonemap_exposure = 0.95
 	if _web_compat():
 		# The web build's renderer lights much brighter from the sky, washing the map out.
-		# A flat sky-coloured ambient at a third of the strength gets close to the desktop look.
+		# A flat sky-coloured ambient at a third of the strength, a weaker sun and lower exposure
+		# match the desktop look (checked side by side against Forward+).
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color("cfe9fb")
 		_ambient_scale = 0.33
-		_sun_scale = 0.9
+		_sun_scale = 0.8
+		env.tonemap_exposure = 0.6
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.6
