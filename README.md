@@ -15,6 +15,11 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 - Every few days the kingdom demands tribute. You won't know what it wants until it lands. Pay in full, or take a curse. Miss a tribute while holding two curses and the run is over.
 - **Space** pauses, **F** toggles fast-forward (x4).
 - Every number in the game lives in `data/balance.json`. Edit it and press F5 again to try new balance.
+- Camera: **right-drag** (or middle-drag) to orbit, **wheel** to zoom, **WASD** / arrows to pan, **Q / E** to turn. **G** turns shadows, ambient occlusion and glow off and on, to compare speed on a weaker laptop.
+
+## 3D look
+
+The map is drawn in low-poly 3D (`scripts/view3d/`). Every tile, prop and building is built from simple shapes in code (`tile_art.gd`), so there are no art files to manage. To see a grown town with every biome and building, open `scenes/showcase_3d.tscn` and press **F6**. To go back to the flat 2D map, set `USE_3D := false` in `scripts/ui/main.gd`.
 
 ## Tests
 

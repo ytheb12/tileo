@@ -1,0 +1,314 @@
+class_name HexMap3D
+extends Node3D
+## 3D version of the hex map: low-poly tiles on a sea, with its own camera,
+## light and sky. Same interface as the 2D HexMapView (setup, selected,
+## queue_redraw, tile_clicked), so main.gd can use either.
+##
+## Camera: right- or middle-drag to orbit, wheel to zoom, WASD / arrows to pan,
+## Q / E to turn. G toggles the expensive effects (shadows, ambient occlusion)
+## to compare speed on a weaker laptop.
+
+signal tile_clicked(c: Vector2i)
+
+const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
+const BASE_Y := 0.55         ## owned and open tiles sit this far above the sea
+const LOCKED_Y := 0.3       ## locked rings sit lower
+const HOVER_LIFT := 0.12
+
+var state: GameState
+var selected := Vector2i.ZERO
+## Shifts the view sideways so the map clears a side panel (world units, x = screen right).
+var view_offset := Vector3.ZERO
+## For screenshots and clips: slowly turn the camera.
+var auto_orbit := 0.0
+
+var _tiles := {}             ## Vector2i -> {node, mesh, sig, lift}
+var _hover := Vector2i(9999, 9999)
+var _mat_main: StandardMaterial3D
+var _mat_glow: StandardMaterial3D
+var _mat_water: ShaderMaterial
+var _mat_ring_buy: StandardMaterial3D
+var _mat_ring_sel: StandardMaterial3D
+var _ring_mesh: ArrayMesh
+var _sel_ring: MeshInstance3D
+var _buy_rings := {}         ## Vector2i -> MeshInstance3D
+var _env: WorldEnvironment
+var _sun: DirectionalLight3D
+var _high_quality := true
+
+# camera rig
+var _cam: Camera3D
+var _yaw := deg_to_rad(-20.0)
+var _pitch := deg_to_rad(46.0)
+var _dist := 14.0
+var _target := Vector3.ZERO
+var _yaw_t := _yaw
+var _dist_t := 14.0
+var _target_t := Vector3.ZERO
+var _dragging := false
+var _t := 0.0
+
+func _ready() -> void:
+	_make_materials()
+	_make_world()
+	_ring_mesh = _make_ring_mesh(0.9, 0.06)
+	_sel_ring = MeshInstance3D.new()
+	_sel_ring.mesh = _ring_mesh
+	_sel_ring.material_override = _mat_ring_sel
+	_sel_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sel_ring)
+	_camera_step(0.0)
+
+func setup(s: GameState) -> void:
+	state = s
+	for c in _tiles:
+		_tiles[c].node.queue_free()
+	_tiles.clear()
+	for c in _buy_rings:
+		_buy_rings[c].queue_free()
+	_buy_rings.clear()
+	queue_redraw()
+
+## Called every frame by main.gd. Only rebuilds tiles whose look changed.
+func queue_redraw() -> void:
+	if state == null or not is_inside_tree():
+		return
+	for c in state.tiles:
+		var t: Tile = state.tiles[c]
+		var locked := Hex.ring_of(c) > state.hall_level
+		var sig := "%s|%s|%s|%s|%s|%s|%d" % [t.biome, t.building, t.feature, t.feature_active, t.owned, locked,
+				state.hall_level if t.building == "town_hall" else 0]
+		var entry: Dictionary = _tiles.get(c, {})
+		if entry.is_empty():
+			entry = _new_tile(c)
+			_tiles[c] = entry
+		if entry.sig != sig:
+			entry.sig = sig
+			entry.locked = locked
+			var art := TileArt.build(t, state.hall_level, locked, t.owned)
+			entry.mesh.mesh = art.commit([_mat_main, _mat_glow, _mat_water])
+		var can_buy := state.can_buy(c)
+		if can_buy and not _buy_rings.has(c):
+			var ring := MeshInstance3D.new()
+			ring.mesh = _ring_mesh
+			ring.material_override = _mat_ring_buy
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			entry.node.add_child(ring)
+			ring.position.y = 0.02
+			_buy_rings[c] = ring
+		elif not can_buy and _buy_rings.has(c):
+			_buy_rings[c].queue_free()
+			_buy_rings.erase(c)
+
+func _new_tile(c: Vector2i) -> Dictionary:
+	var node := Node3D.new()
+	var p := Hex.to_pixel(c, 1.0)
+	node.position = Vector3(p.x, BASE_Y, p.y)
+	add_child(node)
+	var mi := MeshInstance3D.new()
+	node.add_child(mi)
+	return {"node": node, "mesh": mi, "sig": "", "lift": 0.0, "locked": false}
+
+# --- per frame -----------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_t += delta
+	_camera_step(delta)
+	if state == null:
+		return
+	# hover / selection lift, eased
+	for c in _tiles:
+		var e: Dictionary = _tiles[c]
+		var want := 0.0
+		if c == _hover:
+			want = HOVER_LIFT
+		if c == selected:
+			want = HOVER_LIFT * 1.2
+		e.lift = lerpf(e.lift, want, 1.0 - exp(-12.0 * delta))
+		var base := LOCKED_Y if e.locked else BASE_Y
+		e.node.position.y = base + e.lift
+	if _tiles.has(selected):
+		_sel_ring.visible = true
+		_sel_ring.global_position = _tiles[selected].node.global_position + Vector3(0, 0.03, 0)
+	else:
+		_sel_ring.visible = false
+	var pulse := 0.5 + 0.5 * sin(_t * 3.0)
+	_mat_ring_buy.emission_energy_multiplier = 0.6 + pulse * 1.2
+	_mat_ring_buy.albedo_color.a = 0.55 + pulse * 0.35
+
+func _camera_step(delta: float) -> void:
+	var pan := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): pan.y -= 1
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): pan.y += 1
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): pan.x -= 1
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): pan.x += 1
+	if Input.is_key_pressed(KEY_Q): _yaw_t += 1.6 * delta
+	if Input.is_key_pressed(KEY_E): _yaw_t -= 1.6 * delta
+	_yaw_t += auto_orbit * delta
+	if pan != Vector2.ZERO:
+		var fwd := Vector3(-sin(_yaw_t), 0, -cos(_yaw_t))
+		var right := Vector3(cos(_yaw_t), 0, -sin(_yaw_t))
+		_target_t += (right * pan.x + fwd * -pan.y) * delta * _dist * 0.6
+		_target_t = _target_t.limit_length(6.0)
+	var k := 1.0 - exp(-10.0 * delta)
+	_yaw = lerp_angle(_yaw, _yaw_t, k)
+	_dist = lerpf(_dist, _dist_t, k)
+	_target = _target.lerp(_target_t, k)
+	var focus := _target + Vector3(cos(_yaw), 0, -sin(_yaw)) * view_offset.x
+	var off := Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _dist
+	_cam.position = focus + off
+	_cam.look_at(focus, Vector3.UP)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_dragging = mb.pressed
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_dist_t = clampf(_dist_t * 0.9, 4.0, 22.0)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_dist_t = clampf(_dist_t * 1.1, 4.0, 22.0)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and state != null:
+			var c := _pick(mb.position)
+			if state.tiles.has(c):
+				tile_clicked.emit(c)
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _dragging:
+			_yaw_t -= mm.relative.x * 0.008
+			_pitch = clampf(_pitch + mm.relative.y * 0.006, deg_to_rad(25), deg_to_rad(80))
+		else:
+			var c := _pick(mm.position)
+			_hover = c if state != null and state.tiles.has(c) else Vector2i(9999, 9999)
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		set_high_quality(not _high_quality)
+
+## Where tile `c`'s centre is on screen (used by tests to click it).
+func screen_point(c: Vector2i) -> Vector2:
+	var p := Hex.to_pixel(c, 1.0)
+	return _cam.unproject_position(Vector3(p.x, BASE_Y, p.y))
+
+## Screen point -> hex, by hitting the plane the tile tops sit on.
+func _pick(screen: Vector2) -> Vector2i:
+	var from := _cam.project_ray_origin(screen)
+	var dir := _cam.project_ray_normal(screen)
+	if absf(dir.y) < 0.0001:
+		return Vector2i(9999, 9999)
+	var t := (BASE_Y - from.y) / dir.y
+	var hit := from + dir * t
+	return Hex.from_pixel(Vector2(hit.x, hit.z), 1.0)
+
+func set_high_quality(on: bool) -> void:
+	_high_quality = on
+	_sun.shadow_enabled = on
+	_env.environment.ssao_enabled = on
+	_env.environment.glow_enabled = on
+
+# --- setup -----------------------------------------------------------------------
+
+func _make_materials() -> void:
+	_mat_main = StandardMaterial3D.new()
+	_mat_main.vertex_color_use_as_albedo = true
+	_mat_main.vertex_color_is_srgb = true
+	_mat_main.roughness = 0.9
+	_mat_glow = StandardMaterial3D.new()
+	_mat_glow.vertex_color_use_as_albedo = true
+	_mat_glow.vertex_color_is_srgb = true
+	_mat_glow.emission_enabled = true
+	_mat_glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_mat_glow.emission = Color.WHITE
+	_mat_glow.emission_energy_multiplier = 2.5
+	_mat_glow.albedo_color = Color(1, 1, 1)
+	_mat_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_water = ShaderMaterial.new()
+	_mat_water.shader = WATER_SHADER
+	_mat_water.set_shader_parameter("wave_height", 0.006)
+	_mat_ring_buy = _ring_material(Color("ffd34d"))
+	_mat_ring_sel = _ring_material(Color("ffffff"))
+	_mat_ring_sel.emission_energy_multiplier = 1.5
+
+func _ring_material(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.emission_enabled = true
+	m.emission = col
+	m.no_depth_test = false
+	return m
+
+func _make_ring_mesh(radius: float, width: float) -> ArrayMesh:
+	var b := LowPoly.new()
+	for i in 6:
+		var a0 := deg_to_rad(60.0 * i - 30.0)
+		var a1 := deg_to_rad(60.0 * (i + 1) - 30.0)
+		var o0 := Vector3(cos(a0), 0, sin(a0))
+		var o1 := Vector3(cos(a1), 0, sin(a1))
+		b.quad(o0 * radius, o1 * radius, o1 * (radius - width), o0 * (radius - width), Color.WHITE, Vector3.UP)
+	return b.commit([null, null, null])
+
+func _make_world() -> void:
+	_env = WorldEnvironment.new()
+	var env := Environment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("4f9fe6")
+	sky_mat.sky_horizon_color = Color("cfe9fb")
+	sky_mat.ground_horizon_color = Color("cfe9fb")
+	sky_mat.ground_bottom_color = Color("3d8fc9")
+	sky_mat.sun_angle_max = 20.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.95
+	env.ssao_enabled = true
+	env.ssao_radius = 0.6
+	env.ssao_intensity = 1.6
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.1
+	env.fog_enabled = true
+	env.fog_light_color = Color("cfe9fb")
+	env.fog_density = 0.0035
+	env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	_env.environment = env
+	add_child(_env)
+
+	_sun = DirectionalLight3D.new()
+	_sun.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
+	_sun.light_color = Color("fff1d6")
+	_sun.light_energy = 1.25
+	_sun.shadow_enabled = true
+	_sun.shadow_blur = 1.5
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 40.0
+	add_child(_sun)
+
+	var sea := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(160, 160)
+	plane.subdivide_width = 80
+	plane.subdivide_depth = 80
+	sea.mesh = plane
+	var sea_mat := ShaderMaterial.new()
+	sea_mat.shader = WATER_SHADER
+	sea_mat.set_shader_parameter("deep", Color("1f74bd"))
+	sea_mat.set_shader_parameter("shallow", Color("5cc0e8"))
+	sea_mat.set_shader_parameter("alpha", 1.0)
+	sea_mat.set_shader_parameter("wave_height", 0.05)
+	sea.material_override = sea_mat
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+
+	_cam = Camera3D.new()
+	_cam.fov = 38.0
+	_cam.far = 200.0
+	add_child(_cam)
+	_cam.make_current()

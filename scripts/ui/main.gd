@@ -1,12 +1,14 @@
 extends Control
 ## Owns the run, drives the clock, wires the screens together.
 ## Space pauses, F toggles fast-forward (x4).
+## USE_3D picks the low-poly 3D map (scripts/view3d) or the flat 2D one.
 
 const HexMapView := preload("res://scripts/ui/hex_map_view.gd")
 const TopBar := preload("res://scripts/ui/top_bar.gd")
 const TilePanel := preload("res://scripts/ui/tile_panel.gd")
 const TributePopup := preload("res://scripts/ui/tribute_popup.gd")
 const GameOver := preload("res://scripts/ui/game_over.gd")
+const USE_3D := true
 
 var state: GameState
 var balance: Dictionary
@@ -14,7 +16,7 @@ var paused := false
 var fast := false
 var selected := Vector2i.ZERO
 
-var map_view: Node2D
+var map_view: Node
 var top_bar: Control
 var tile_panel: Control
 var tribute_popup: Control
@@ -25,15 +27,27 @@ var _game_over_shown := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE  # let clicks reach the map
 	balance = Balance.load_default()
-	var bg := ColorRect.new()
-	bg.color = Color("1d2026")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	map_view = HexMapView.new()
-	map_view.position = Vector2(480, 400)
+	if USE_3D:
+		map_view = HexMap3D.new()
+		map_view.view_offset = Vector3(1.6, 0, 0)  # keep the map clear of the side panel
+		# a soft strip behind the top bar so it reads over the sky
+		var strip := ColorRect.new()
+		strip.color = Color(0.08, 0.1, 0.14, 0.55)
+		strip.position = Vector2.ZERO
+		strip.size = Vector2(1280, 62)
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(map_view)
+		add_child(strip)
+	else:
+		var bg := ColorRect.new()
+		bg.color = Color("1d2026")
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg)
+		map_view = HexMapView.new()
+		map_view.position = Vector2(480, 400)
+		add_child(map_view)
 	map_view.tile_clicked.connect(_on_tile_clicked)
-	add_child(map_view)
 	top_bar = TopBar.new()
 	add_child(top_bar)
 	tile_panel = TilePanel.new()
