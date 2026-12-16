@@ -23,6 +23,7 @@ func _ready() -> void:
 	box.add_child(label)
 	var b := Button.new()
 	b.text = "New run"
+	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(new_run_pressed)
 	box.add_child(b)
 

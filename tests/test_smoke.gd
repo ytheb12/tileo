@@ -1,8 +1,10 @@
 extends "res://tests/test_case.gd"
 
 func _spawn() -> Node:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.size = Vector2i(1280, 720)
 	var node: Node = load("res://scenes/main.tscn").instantiate()
-	(Engine.get_main_loop() as SceneTree).root.add_child(node)
+	root.add_child(node)
 	return node
 
 func test_main_scene_runs() -> void:
@@ -51,4 +53,54 @@ func test_new_run_resets() -> void:
 	assert_eq(m.state.day, 0.0)
 	assert_true(m.state.alive)
 	assert_false(m.game_over.visible)
+	m.free()
+
+func _buttons(m) -> Array:
+	return m.tile_panel.buttons.get_children().filter(func(b): return not b.is_queued_for_deletion())
+
+func _button(m, prefix: String) -> Button:
+	for b in _buttons(m):
+		if b.text.begins_with(prefix):
+			return b
+	return null
+
+func test_click_selects_tile() -> void:
+	var m = _spawn()
+	var c := Vector2i(1, 0)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = m.map_view.get_global_transform() * Hex.to_pixel(c, m.map_view.SIZE)
+	m.get_viewport().push_input(ev)
+	assert_eq(m.selected, c)
+	m.free()
+
+func test_buy_button_then_build_buttons() -> void:
+	var m = _spawn()
+	var c := Vector2i(1, 0)
+	m.state.tiles[c].biome = "grass"
+	m.state.tiles[c].feature = ""
+	m._on_tile_clicked(c)
+	_button(m, "Buy").pressed.emit()
+	assert_true(m.state.tiles[c].owned)
+	assert_true(_button(m, "Buy") == null, "buy button gone")
+	assert_true(_button(m, "Build Farm") != null, "build buttons shown")
+	m.free()
+
+func test_space_does_not_press_focused_button() -> void:
+	var m = _spawn()
+	for r in m.state.resources:
+		m.state.resources[r] = 10000.0
+	m._on_tile_clicked(Vector2i.ZERO)
+	_button(m, "Upgrade").pressed.emit()
+	assert_eq(m.state.hall_level, 2)
+	var b := _button(m, "Upgrade")
+	if b and b.focus_mode != Control.FOCUS_NONE:
+		b.grab_focus()
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_SPACE
+	ev.pressed = true
+	m.get_viewport().push_input(ev)
+	assert_eq(m.state.hall_level, 2, "space must not upgrade")
+	assert_true(m.paused, "space pauses")
 	m.free()

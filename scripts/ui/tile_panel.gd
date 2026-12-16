@@ -35,6 +35,7 @@ func _cost_text(cost: Dictionary) -> String:
 func _add(text: String, allowed: Callable, action: Callable) -> void:
 	var b := Button.new()
 	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func():
 		if action.call():
 			_rebuild()
@@ -44,7 +45,8 @@ func _add(text: String, allowed: Callable, action: Callable) -> void:
 
 func _rebuild() -> void:
 	for child in buttons.get_children():
-		child.free()
+		buttons.remove_child(child)  # may be the button being pressed: free later
+		child.queue_free()
 	checks.clear()
 	if state == null or not state.tiles.has(coord):
 		return

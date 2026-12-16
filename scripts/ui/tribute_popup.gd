@@ -25,6 +25,7 @@ func _ready() -> void:
 	box.add_child(label)
 	button = Button.new()
 	button.text = "Continue"
+	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(continue_pressed)
 	box.add_child(button)
 

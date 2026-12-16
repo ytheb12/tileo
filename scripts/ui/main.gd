@@ -23,6 +23,7 @@ var best_path := "user://best.json"
 var _game_over_shown := false
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # let clicks reach the map
 	balance = Balance.load_default()
 	var bg := ColorRect.new()
 	bg.color = Color("1d2026")
@@ -104,9 +105,12 @@ func _on_tile_clicked(c: Vector2i) -> void:
 	tile_panel.select(c)
 	_refresh()
 
-func _unhandled_input(event: InputEvent) -> void:
+## _input (not _unhandled_input) so a focused button never swallows Space.
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
 			paused = not paused
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F:
 			fast = not fast
+			get_viewport().set_input_as_handled()
