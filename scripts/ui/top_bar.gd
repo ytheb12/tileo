@@ -39,6 +39,6 @@ func refresh(paused: bool, fast: bool) -> void:
 		curse_names.append(n)
 	var curse_text := ", ".join(curse_names) if not curse_names.is_empty() else "none"
 	var mode := "PAUSED" if paused else ("x4" if fast else "x1")
-	status.text = "Day %d    Tribute in %d days    Curses (%d/%d): %s    Speed %s    [Space] pause  [F] fast" % [
-		int(state.day) + 1, state.days_until_tribute(), state.curses.size(),
+	status.text = "Days survived %d    Tribute in %d days    Curses (%d/%d): %s    Speed %s    [Space] pause  [F] fast" % [
+		int(floor(state.day)), state.days_until_tribute(), state.curses.size(),
 		int(state.balance.tribute.max_curses), curse_text, mode]

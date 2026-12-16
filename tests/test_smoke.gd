@@ -104,3 +104,10 @@ func test_space_does_not_press_focused_button() -> void:
 	assert_eq(m.state.hall_level, 2, "space must not upgrade")
 	assert_true(m.paused, "space pauses")
 	m.free()
+
+func test_top_bar_matches_game_over_days() -> void:
+	var m = _spawn()
+	m.state.day = 10.0
+	m._refresh()
+	assert_true(m.top_bar.status.text.begins_with("Days survived 10 "), m.top_bar.status.text)
+	m.free()
