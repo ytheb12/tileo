@@ -16,6 +16,7 @@ var info: Label
 var progress: ProgressBar
 var buttons: VBoxContainer
 var checks: Array = []  ## [Button, Callable that says if it's allowed]
+var _confirm_demolish := false  ## first click on Demolish asks for a second
 
 func _ready() -> void:
 	position = Vector2(950, 112)
@@ -59,6 +60,7 @@ func setup(s: GameState) -> void:
 
 func select(c: Vector2i) -> void:
 	coord = c
+	_confirm_demolish = false
 	_rebuild()
 
 ## A button whose text names the action, with its cost as icons on the right
@@ -113,6 +115,19 @@ func _rebuild() -> void:
 		if not t.feature_active:
 			_add("Open %s" % f.name, f.activate_cost, func(): return not t.feature_active and state.can_afford(f.activate_cost), func(): return state.activate_feature(c))
 		_add("Demolish %s" % f.name, f.demolish_cost, func(): return state.can_afford(f.demolish_cost), func(): return state.demolish_feature(c))
+	elif t.owned and t.building != "":
+		var bd: Dictionary = b.buildings[t.building]
+		var back := state.demolish_refund(t.building)
+		var back_text := "get back " + ", ".join(back.keys().map(func(r): return "%d %s" % [back[r], UiKit.name_of(r).to_lower()])) if not back.is_empty() else "no refund"
+		if not _confirm_demolish:
+			_add("Demolish %s" % bd.name, {}, func(): return true, func():
+				_confirm_demolish = true
+				_rebuild()
+				return false, back_text)
+		else:
+			_add("Click again to demolish", {}, func(): return true, func():
+				_confirm_demolish = false
+				return state.demolish_building(c), back_text)
 	elif t.owned and t.building == "":
 		for id in b.biomes[t.biome].allowed:
 			var bd: Dictionary = b.buildings[id]

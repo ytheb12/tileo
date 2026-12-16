@@ -64,7 +64,7 @@ func _ready() -> void:
 	_make_world()
 	_ring_mesh = _make_ring_mesh(0.9, 0.06)
 	_overlay = CanvasLayer.new()
-	_overlay.layer = 5
+	_overlay.layer = -1  # above the 3D view, below the HUD and the Reckoning board
 	add_child(_overlay)
 	_sel_ring = MeshInstance3D.new()
 	_sel_ring.mesh = _ring_mesh
@@ -452,6 +452,7 @@ func _make_world() -> void:
 	_sun.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
 	_sun.light_color = Color("fff1d6")
 	_sun.light_energy = 1.25
+	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY  # light the map, but draw no sun disc in the sky
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.5
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

@@ -12,7 +12,8 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 
 - Click a tile to select it. The panel on the right shows what you can do there.
 - Yellow-outlined tiles can be bought. Dark tiles are locked until you upgrade the town hall (the centre tile).
-- Every few days the kingdom demands tribute. You won't know what it wants until it lands. Pay in full, or take a curse. Miss a tribute while holding two curses and the run is over.
+- Every few days the Reckoning comes: the crown's collectors demand resources. You won't know what they want until they arrive. Pay in full (3 settlers arrive and your oldest curse lifts), or refuse and take the curse on offer, which is sometimes the smarter play. Refuse while holding two curses and the run is over.
+- Select a building and press Demolish twice to tear it down; you get half its cost back.
 - **Space** pauses, **F** toggles fast-forward (x4).
 - Every number in the game lives in `data/balance.json`. Edit it and press F5 again to try new balance.
 - A day lasts a minute. The sun crosses the sky, the light turns golden at dusk and windows and lanterns light up. The dial in the top bar fills as the day goes. At dawn a "Day N" banner shows and every tile pops up what it made that day.
