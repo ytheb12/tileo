@@ -64,6 +64,10 @@ static func make_theme() -> Theme:
 	t.set_color("font_hover_color", "Button", INK)
 	t.set_color("font_pressed_color", "Button", INK)
 	t.set_color("font_disabled_color", "Button", Color("a8977d"))
+	t.set_stylebox("hover_pressed", "Button", _button_style(Color("e9b04f"), WOOD_DARK, 1.0))
+	t.set_stylebox("panel", "TooltipPanel", panel_style(PAPER, BAD, 10, 10))
+	t.set_color("font_color", "TooltipLabel", INK)
+	t.set_font_size("font_size", "TooltipLabel", 15)
 	return t
 
 ## A small row of [icon amount] pairs for a cost.

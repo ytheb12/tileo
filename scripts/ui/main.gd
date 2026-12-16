@@ -44,6 +44,7 @@ func _ready() -> void:
 	map_view.tile_clicked.connect(_on_tile_clicked)
 	top_bar = TopBar.new()
 	add_child(top_bar)
+	top_bar.speed_picked.connect(_on_speed_picked)
 	tile_panel = TilePanel.new()
 	tile_panel.acted.connect(_refresh)
 	add_child(tile_panel)
@@ -117,6 +118,11 @@ func _refresh() -> void:
 	top_bar.refresh(paused, fast)
 	tile_panel.refresh()
 	map_view.queue_redraw()
+
+func _on_speed_picked(mode: String) -> void:
+	paused = mode == "pause"
+	fast = mode == "fast"
+	_refresh()
 
 func _on_tile_clicked(c: Vector2i) -> void:
 	selected = c

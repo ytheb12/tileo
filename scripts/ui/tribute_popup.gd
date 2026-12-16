@@ -51,6 +51,22 @@ func _label(text: String, font := 16, col := UiKit.INK) -> Label:
 	box.add_child(l)
 	return l
 
+## Puts the curse's badge in front of a label already in the box.
+func _with_badge(l: Label, id: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	box.move_child(row, l.get_index())
+	box.remove_child(l)
+	var badge := CurseBadge.new()
+	badge.id = id
+	badge.custom_minimum_size = Vector2(44, 44)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(badge)
+	l.custom_minimum_size = Vector2(450, 0)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(l)
+
 func _centre() -> void:
 	card.reset_size()
 	card.position = (get_viewport_rect().size - card.size) / 2.0 - Vector2(0, 30)
@@ -134,7 +150,8 @@ func show_due(state: GameState) -> void:
 	refuse.pressed.connect(func(): refused.emit())
 	row.add_child(refuse)
 	if not at_max:
-		_label("%s  You can hold %d curses; you have %d." % [_curse_text(result.curse, b), int(b.tribute.max_curses), state.curses.size()], 14, UiKit.WOOD_DARK)
+		var l := _label("%s  You can hold %d curses; you have %d." % [_curse_text(result.curse, b), int(b.tribute.max_curses), state.curses.size()], 14, UiKit.WOOD_DARK)
+		_with_badge(l, result.curse.id)
 	else:
 		_label("You already hold %d curses. One more and it's over." % state.curses.size(), 14, UiKit.BAD)
 	button = null
@@ -150,7 +167,7 @@ func show_result(result: Dictionary, balance: Dictionary) -> void:
 			_label("%d settlers arrive, and your oldest curse lifts." % int(balance.tribute.settlers), 16)
 		"cursed":
 			_label("Cursed with %s" % _curse_name(result.curse, balance), 26)
-			_label(_curse_text(result.curse, balance), 16)
+			_with_badge(_label(_curse_text(result.curse, balance), 16), result.curse.id)
 		"dead":
 			_label("The crown's patience is spent", 26)
 	button = Button.new()
