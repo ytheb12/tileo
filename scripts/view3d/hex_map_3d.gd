@@ -26,6 +26,8 @@ var auto_orbit := 0.0
 var _tiles := {}             ## Vector2i -> {node, mesh, sig, lift}
 var _hover := Vector2i(9999, 9999)
 var _mat_main: StandardMaterial3D
+var _ambient_scale := 1.0  ## lowered in the web build (see _make_world)
+var _sun_scale := 1.0
 var _mat_glow: StandardMaterial3D
 var _mat_water: ShaderMaterial
 var _mat_lamp: StandardMaterial3D
@@ -205,7 +207,8 @@ func _apply_daylight(frac: float) -> void:
 	_sky_mat.sky_top_color = SKY_TOP_DAY.lerp(SKY_TOP_DUSK, dusk)
 	_sky_mat.sky_horizon_color = HORIZON_DAY.lerp(HORIZON_DUSK, dusk)
 	_sky_mat.ground_horizon_color = _sky_mat.sky_horizon_color
-	_env.environment.ambient_light_energy = lerpf(0.9, 0.45, dusk)
+	_env.environment.ambient_light_energy = lerpf(0.9, 0.45, dusk) * _ambient_scale
+	_sun.light_energy *= _sun_scale
 	_env.environment.fog_light_color = _sky_mat.sky_horizon_color
 	_mat_lamp.emission_energy_multiplier = lerpf(0.0, 6.0, dusk)
 	_mat_glow.emission_energy_multiplier = lerpf(2.5, 4.0, dusk)
@@ -432,6 +435,13 @@ func _make_world() -> void:
 	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.95
+	if _web_compat():
+		# The web build's renderer lights much brighter from the sky, washing the map out.
+		# A flat sky-coloured ambient at a third of the strength gets close to the desktop look.
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color("cfe9fb")
+		_ambient_scale = 0.33
+		_sun_scale = 0.9
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.6
@@ -480,3 +490,7 @@ func _make_world() -> void:
 	_cam.far = 200.0
 	add_child(_cam)
 	_cam.make_current()
+
+## The web build runs on the Compatibility renderer, which lights the scene differently.
+func _web_compat() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
