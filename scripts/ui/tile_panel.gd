@@ -78,7 +78,7 @@ func select(c: Vector2i) -> void:
 
 ## A button whose text names the action, with its cost as icons on the right
 ## (or, when `note` is set, that note instead, e.g. "Needs Keep").
-func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable, note := "", refund := false) -> void:
+func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable, note := "", refund := false, sound := "click") -> void:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -102,6 +102,7 @@ func _add(text: String, cost: Dictionary, allowed: Callable, action: Callable, n
 	b.add_child(row)
 	b.pressed.connect(func():
 		if action.call():
+			GameAudio.play(sound)
 			_rebuild()
 			acted.emit())
 	buttons.add_child(b)
@@ -118,35 +119,36 @@ func _rebuild() -> void:
 	var t: Tile = state.tiles[coord]
 	var c := coord
 	if not t.owned:
-		_add("Buy tile", {"gold": state.tile_price()}, func(): return state.can_buy(c), func(): return state.buy(c))
+		_add("Buy tile", {"gold": state.tile_price()}, func(): return state.can_buy(c), func(): return state.buy(c), "", false, "buy_tile")
 	if t.building == "town_hall":
 		if state.hall_level < b.hall_levels.size():
 			var nxt: Dictionary = b.hall_levels[state.hall_level]
-			_add("Upgrade to %s" % nxt.name, nxt.cost, state.can_upgrade_hall, state.upgrade_hall)
+			_add("Upgrade to %s" % nxt.name, nxt.cost, state.can_upgrade_hall, state.upgrade_hall, "", false, "upgrade")
 	elif t.owned and t.feature != "":
 		var f: Dictionary = b.features[t.feature]
 		if not t.feature_active:
-			_add("Open %s" % f.name, f.activate_cost, func(): return not t.feature_active and state.can_afford(f.activate_cost), func(): return state.activate_feature(c))
-		_add("Demolish %s" % f.name, f.demolish_cost, func(): return state.can_afford(f.demolish_cost), func(): return state.demolish_feature(c))
+			_add("Open %s" % f.name, f.activate_cost, func(): return not t.feature_active and state.can_afford(f.activate_cost), func(): return state.activate_feature(c), "", false, "build")
+		_add("Demolish %s" % f.name, f.demolish_cost, func(): return state.can_afford(f.demolish_cost), func(): return state.demolish_feature(c), "", false, "demolish")
 	elif t.owned and t.building != "":
 		var bd: Dictionary = b.buildings[t.building]
 		var back := state.demolish_refund(t.building)
 		if not _confirm_demolish:
 			_add("Demolish", back, func(): return true, func():
 				_confirm_demolish = true
+				GameAudio.play("click")
 				_rebuild()
 				return false, "", true)
 		else:
 			_add("Click again to demolish", back, func(): return true, func():
 				_confirm_demolish = false
-				return state.demolish_building(c), "", true)
+				return state.demolish_building(c), "", true, "demolish")
 	elif t.owned and t.building == "":
 		for id in b.biomes[t.biome].allowed:
 			var bd: Dictionary = b.buildings[id]
 			var note := ""
 			if not state.hall_allows(id):
 				note = "Needs town hall lv %d" % int(bd.requires_hall)
-			_add("Build %s" % bd.name, bd.cost, func(): return state.can_build(c, id), func(): return state.build(c, id), note)
+			_add("Build %s" % bd.name, bd.cost, func(): return state.can_build(c, id), func(): return state.build(c, id), note, false, "build")
 
 ## Fills the rates card: what this tile makes and uses each day, as icon chips.
 func _show_rates(produces: Dictionary, upkeep: Dictionary, heading: String) -> void:

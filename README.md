@@ -14,7 +14,7 @@ A proof-of-concept hex-tile survival game: grow your settlement ring by ring and
 - Yellow-outlined tiles can be bought. Dark tiles are locked until you upgrade the town hall (the centre tile).
 - Every few days the Reckoning comes: the crown's collectors demand resources. You won't know what they want until they arrive. Pay in full (3 settlers arrive and your oldest curse lifts), or refuse and take the curse on offer, which is sometimes the smarter play. Refuse while holding two curses and the run is over.
 - Select a building and press Demolish twice to tear it down; you get half its cost back.
-- **Space** pauses, **F** toggles fast-forward (x4), or use the pause, play and fast buttons on the status ribbon. The ribbon also shows the day on its clock, days left until the Reckoning, and your curses as badges (hover one to see what it does).
+- **Space** pauses, **F** toggles fast-forward (x4), **M** mutes the sound, or use the pause, play and fast buttons on the status ribbon. The ribbon also shows the day on its clock, days left until the Reckoning, and your curses as badges (hover one to see what it does).
 - Every number in the game lives in `data/balance.json`. Edit it and press F5 again to try new balance.
 - A day lasts a minute. The sun crosses the sky, the light turns golden at dusk and windows and lanterns light up. The dial in the top bar fills as the day goes. At dawn a "Day N" banner shows and every tile pops up what it made that day.
 - Bigger buildings unlock with the town hall: Craft guild and Lighthouse at Hall, Cathedral and Mint at Keep, Monument at Citadel. They make more but need more settlers to run.
@@ -38,6 +38,24 @@ The web build uses Godot's Compatibility renderer (WebGL 2), which lights scenes
 ## 3D look
 
 The map is drawn in low-poly 3D (`scripts/view3d/`). Every tile, prop and building is built from simple shapes in code (`tile_art.gd`), so there are no art files to manage. To see a grown town with every biome and building, open `scenes/showcase_3d.tscn` and press **F6**. To go back to the flat 2D map, set `USE_3D := false` in `scripts/ui/main.gd`.
+
+## Sound
+
+Music and sound effects are synthesised by `tools/make_audio.py` (numpy + ffmpeg, no samples) into `assets/audio/*.ogg`; `scripts/audio/game_audio.gd` plays them. Re-run the script after changing a sound:
+
+```
+python3 tools/make_audio.py
+```
+
+| Sound | When |
+|---|---|
+| `music_loop` | always, quietly; dips while the Reckoning screen is up |
+| `build` | hammer on metal when you place a building or open a feature |
+| `built` | a building finishes |
+| `collect` | dawn harvest, as the resource pop-ups float up |
+| `buy_tile`, `upgrade`, `demolish` | buying land, upgrading the town hall, knocking something down |
+| `select`, `click` | clicking a tile, pressing a button |
+| `reckoning`, `paid`, `cursed`, `death` | the Reckoning lands, you pay, you take a curse, the run ends |
 
 ## Balance simulator
 
