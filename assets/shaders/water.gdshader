@@ -1,6 +1,7 @@
 shader_type spatial;
-render_mode blend_mix, cull_back, specular_schlick_ggx;
+render_mode blend_mix, cull_back, specular_disabled;
 // Stylised water: gentle waves, lighter at grazing angles.
+// Specular is off so the sun never shows up as a bright reflection on the sea or ponds.
 
 uniform vec4 deep : source_color = vec4(0.16, 0.55, 0.82, 1.0);
 uniform vec4 shallow : source_color = vec4(0.45, 0.82, 0.95, 1.0);
@@ -20,7 +21,6 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec3 col = mix(deep.rgb, shallow.rgb, fres * 0.8 + 0.1);
 	ALBEDO = col;
-	ROUGHNESS = 0.15;
-	SPECULAR = 0.6;
+	ROUGHNESS = 1.0;
 	ALPHA = alpha;
 }
