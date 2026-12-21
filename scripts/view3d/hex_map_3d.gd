@@ -216,6 +216,7 @@ func _apply_daylight(frac: float) -> void:
 ## A new day: a banner, and each tile shows what it made.
 func _dawn(day: int) -> void:
 	_banner("Day %d" % day)
+	var harvested := false
 	for c in state.tiles:
 		var out := Economy.tile_output(state, c)
 		if out.is_empty():
@@ -229,6 +230,9 @@ func _dawn(day: int) -> void:
 		if _cam.is_position_behind(world):
 			continue
 		_popup(_cam.unproject_position(world), keys.slice(0, 2), out)
+		harvested = true
+	if harvested:
+		GameAudio.play("collect", 0.0)
 
 func _popup(at: Vector2, keys: Array, amounts: Dictionary) -> void:
 	var row := HBoxContainer.new()
